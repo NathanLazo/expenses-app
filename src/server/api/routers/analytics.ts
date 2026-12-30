@@ -1,17 +1,20 @@
 import { IncomeKind } from "@prisma/client";
 import { z } from "zod";
 
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import { bucketByCycle, buildCycleSeries } from "~/lib/cycles";
+import { roundToCents, sumIncomeTotals } from "~/lib/income";
+import { DomainError, respond } from "~/server/api/contract";
 import {
   getCycleStartDay,
   periodInput,
   resolvePeriod,
 } from "~/server/api/period";
-import { bucketByCycle, buildCycleSeries } from "~/lib/cycles";
-import { getCycleAnchor } from "~/lib/format";
-import { roundToCents, sumIncomeTotals } from "~/lib/income";
+import { createTRPCRouter, ledgerProcedure } from "~/server/api/trpc";
+import { listUpcomingCharges } from "~/server/recurring/service";
+import { expenseInclude } from "./expenses";
 
 const SIN_CLIENTE = "__sin_cliente__";
+const RECENT_EXPENSES = 6;
 
 /** Redondea a centavos una vez por bucket, nunca por fila: redondear cada
  *  movimiento introduce un sesgo que se acumula en la misma dirección. */
@@ -25,200 +28,313 @@ function roundTotals<T extends Record<string, number>>(totals: T): T {
 
 export const useAnalytics = createTRPCRouter({
   /**
+   * Todo lo que pinta la pantalla de inicio, en una sola consulta: así aparece
+   * completa de una vez en vez de armarse por pedazos.
+   *
+   * Los movimientos por día viajan como filas `{ date, amount }` y los agrupa el
+   * navegador: qué día fue depende de la zona horaria de quien mira.
+   */
+  getOverview: ledgerProcedure
+    .input(
+      z.object({
+        from: z.date(),
+        to: z.date(),
+        /** Periodo anterior, contra el que se compara. */
+        previousFrom: z.date(),
+      }),
+    )
+    .query(({ input, ctx }) =>
+      respond(
+        { ok: "Resumen del periodo", error: "No se pudo armar el resumen" },
+        async () => {
+          const { workspaceId } = ctx.viewer;
+          const current = { gte: input.from, lt: input.to };
+          const previous = { gte: input.previousFrom, lt: input.from };
+
+          const [
+            daily,
+            previousDaily,
+            groups,
+            previousGroups,
+            categories,
+            incomes,
+            previousIncomes,
+            recurring,
+            recent,
+            upcoming,
+          ] = await Promise.all([
+            ctx.db.expense.findMany({
+              where: { workspaceId, date: current },
+              select: { date: true, amount: true },
+              orderBy: { date: "asc" },
+            }),
+            ctx.db.expense.findMany({
+              where: { workspaceId, date: previous },
+              select: { date: true, amount: true },
+              orderBy: { date: "asc" },
+            }),
+            ctx.db.expense.groupBy({
+              by: ["categoryId"],
+              where: { workspaceId, date: current },
+              _sum: { amount: true },
+              _count: { _all: true },
+            }),
+            ctx.db.expense.groupBy({
+              by: ["categoryId"],
+              where: { workspaceId, date: previous },
+              _sum: { amount: true },
+            }),
+            ctx.db.category.findMany({
+              where: { workspaceId },
+              select: {
+                id: true,
+                name: true,
+                icon: true,
+                color: true,
+                budget: true,
+              },
+            }),
+            ctx.db.income.findMany({
+              where: { workspaceId, date: current },
+              select: { amount: true, iva: true, isr: true },
+            }),
+            ctx.db.income.findMany({
+              where: { workspaceId, date: previous },
+              select: { amount: true, iva: true, isr: true },
+            }),
+            ctx.db.expense.aggregate({
+              where: { workspaceId, date: current, chargeOn: { not: null } },
+              _sum: { amount: true },
+            }),
+            ctx.db.expense.findMany({
+              where: { workspaceId, date: current },
+              include: expenseInclude,
+              orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+              take: RECENT_EXPENSES,
+            }),
+            listUpcomingCharges(ctx.db, ctx.viewer, input.to),
+          ]);
+
+          const sum = (rows: { amount: number }[]) =>
+            roundToCents(rows.reduce((total, row) => total + row.amount, 0));
+
+          const spentBy = new Map(
+            groups.map((group) => [
+              group.categoryId,
+              { total: group._sum.amount ?? 0, count: group._count._all },
+            ]),
+          );
+          const previousBy = new Map(
+            previousGroups.map((group) => [
+              group.categoryId,
+              group._sum.amount ?? 0,
+            ]),
+          );
+
+          return {
+            spent: sum(daily),
+            expenseCount: daily.length,
+            previousSpent: sum(previousDaily),
+            recurringSpent: roundToCents(recurring._sum.amount ?? 0),
+            income: {
+              ...roundTotals(sumIncomeTotals(incomes)),
+              count: incomes.length,
+            },
+            previousIncome: roundTotals(sumIncomeTotals(previousIncomes)),
+            daily,
+            previousDaily,
+            categories: categories
+              .map((category) => ({
+                ...category,
+                total: roundToCents(spentBy.get(category.id)?.total ?? 0),
+                count: spentBy.get(category.id)?.count ?? 0,
+                previousTotal: roundToCents(previousBy.get(category.id) ?? 0),
+              }))
+              .sort((a, b) => b.total - a.total),
+            recent,
+            upcoming,
+            upcomingTotal: sum(upcoming),
+          };
+        },
+      ),
+    ),
+
+  /**
    * Serie de los últimos N ciclos. El corte se lee una sola vez y los rangos se
    * derivan en memoria; los movimientos se traen con dos consultas que cubren
    * todo el span y se reparten después.
    */
-  getTrend: publicProcedure
+  getTrend: ledgerProcedure
     .input(
       z.object({
         // El tope no es decorativo: sin él, un `count` grande genera un span de
         // décadas y una consulta sin techo.
         count: z.number().int().min(1).max(24).default(6),
-        anchorMonth: z.number().int().min(0).max(11).optional(),
-        anchorYear: z.number().int().min(2000).max(2100).optional(),
+        /** Ciclo en el que termina la serie; por defecto, el vigente. */
+        anchor: z
+          .object({
+            month: z.number().int().min(0).max(11),
+            year: z.number().int().min(2000).max(2100),
+          })
+          .optional(),
       }),
     )
-    .query(async ({ input, ctx }) => {
-      try {
-        const cycleStartDay = await getCycleStartDay(ctx.db);
-        const current = getCycleAnchor(cycleStartDay);
+    .query(({ input, ctx }) =>
+      respond(
+        { ok: "Tendencia", error: "No se pudo calcular la tendencia" },
+        async () => {
+          const { workspaceId, timeZone } = ctx.viewer;
+          const cycleStartDay = await getCycleStartDay(ctx.db, workspaceId);
+          const cycles = buildCycleSeries(cycleStartDay, {
+            count: input.count,
+            anchor: input.anchor,
+            timeZone,
+          });
 
-        const cycles = buildCycleSeries(cycleStartDay, {
-          count: input.count,
-          anchorMonth: input.anchorMonth ?? current.month,
-          anchorYear: input.anchorYear ?? current.year,
-        });
+          const first = cycles[0];
+          const last = cycles[cycles.length - 1];
+          if (!first || !last) {
+            throw new DomainError(
+              "INTERNAL_ERROR",
+              "No se pudo construir la serie de periodos",
+            );
+          }
 
-        const first = cycles[0];
-        const last = cycles[cycles.length - 1];
+          const span = { gte: first.from, lt: last.to };
 
-        if (!first || !last) {
-          return {
-            result: null,
-            status: 500,
-            error: "Empty cycle series",
-            message: "No se pudo construir la serie de periodos",
-          };
-        }
+          // `select` estrecho a propósito: la tendencia no desglosa por
+          // categoría, así que traer la relación multiplicaría el payload.
+          const [expenses, incomes] = await Promise.all([
+            ctx.db.expense.findMany({
+              where: { workspaceId, date: span },
+              select: { date: true, amount: true },
+            }),
+            ctx.db.income.findMany({
+              where: { workspaceId, date: span },
+              select: { date: true, amount: true, iva: true, isr: true },
+            }),
+          ]);
 
-        const span = { gte: first.from, lt: last.to };
-
-        // `select` estrecho a propósito: la tendencia no desglosa por categoría,
-        // así que traer la relación multiplicaría el payload sin usarlo.
-        const [expenses, incomes] = await Promise.all([
-          ctx.db.expense.findMany({
-            where: { date: span },
-            select: { date: true, amount: true },
-          }),
-          ctx.db.income.findMany({
-            where: { date: span },
-            select: { date: true, amount: true, iva: true, isr: true },
-          }),
-        ]);
-
-        const expenseBuckets = bucketByCycle(
-          expenses,
-          cycles,
-          cycleStartDay,
-          (row) => row.date,
-        );
-        const incomeBuckets = bucketByCycle(
-          incomes,
-          cycles,
-          cycleStartDay,
-          (row) => row.date,
-        );
-
-        const dropped = expenseBuckets.dropped + incomeBuckets.dropped;
-        if (dropped > 0) {
-          console.error(
-            `[analytics.getTrend] ${dropped} movimientos no cayeron en ningún ciclo`,
+          const expenseBuckets = bucketByCycle(
+            expenses,
+            cycles,
+            (row) => row.date,
           );
-        }
-
-        const points = cycles.map((cycle, index) => {
-          const cycleExpenses = expenseBuckets.buckets[index] ?? [];
-          const cycleIncomes = incomeBuckets.buckets[index] ?? [];
-
-          const spent = roundToCents(
-            cycleExpenses.reduce((sum, row) => sum + row.amount, 0),
+          const incomeBuckets = bucketByCycle(
+            incomes,
+            cycles,
+            (row) => row.date,
           );
-          const income = roundTotals(sumIncomeTotals(cycleIncomes));
 
           return {
-            ...cycle,
-            expenses: { total: spent, count: cycleExpenses.length },
-            income: { ...income, count: cycleIncomes.length },
-            balance: roundToCents(income.net - spent),
-          };
-        });
+            cycleStartDay,
+            cycles: cycles.map((cycle, index) => {
+              const cycleExpenses = expenseBuckets[index] ?? [];
+              const cycleIncomes = incomeBuckets[index] ?? [];
 
-        return {
-          result: { cycleStartDay, cycles: points },
-          status: 200,
-          error: null,
-          message: "Trend fetched successfully",
-        };
-      } catch (error) {
-        console.error(error);
-        return {
-          result: null,
-          status: 500,
-          error: error,
-          message: "Trend fetching failed",
-        };
-      }
-    }),
+              const spent = roundToCents(
+                cycleExpenses.reduce((sum, row) => sum + row.amount, 0),
+              );
+              const income = roundTotals(sumIncomeTotals(cycleIncomes));
+
+              return {
+                ...cycle,
+                expenses: { total: spent, count: cycleExpenses.length },
+                income: { ...income, count: cycleIncomes.length },
+                balance: roundToCents(income.net - spent),
+              };
+            }),
+          };
+        },
+      ),
+    ),
 
   /** Reparto del ingreso del periodo por cliente, ya ordenado y con su peso. */
-  getIncomeByClient: publicProcedure
-    .input(
-      periodInput.extend({
-        kind: z.nativeEnum(IncomeKind).optional(),
-      }),
-    )
-    .query(async ({ input, ctx }) => {
-      const { from, to } = await resolvePeriod(ctx.db, input);
+  getIncomeByClient: ledgerProcedure
+    .input(periodInput.extend({ kind: z.nativeEnum(IncomeKind).optional() }))
+    .query(({ input, ctx }) =>
+      respond(
+        {
+          ok: "Ingreso por cliente",
+          error: "No se pudo calcular el ingreso por cliente",
+        },
+        async () => {
+          const { workspaceId } = ctx.viewer;
+          const { from, to } = await resolvePeriod(ctx.db, ctx.viewer, input);
 
-      try {
-        const incomes = await ctx.db.income.findMany({
-          where: { date: { gte: from, lt: to }, kind: input.kind },
-          select: {
-            amount: true,
-            iva: true,
-            isr: true,
-            clientId: true,
-            client: {
-              select: { id: true, name: true, color: true, icon: true },
+          const incomes = await ctx.db.income.findMany({
+            where: {
+              workspaceId,
+              date: { gte: from, lt: to },
+              kind: input.kind,
             },
-          },
-        });
+            select: {
+              amount: true,
+              iva: true,
+              isr: true,
+              clientId: true,
+              client: {
+                select: { id: true, name: true, color: true, icon: true },
+              },
+            },
+          });
 
-        const groups = new Map<
-          string,
-          {
-            clientId: string | null;
-            name: string;
-            color: string | null;
-            icon: string | null;
-            rows: { amount: number; iva: number | null; isr: number | null }[];
-          }
-        >();
+          const groups = new Map<
+            string,
+            {
+              clientId: string | null;
+              name: string;
+              color: string | null;
+              icon: string | null;
+              rows: {
+                amount: number;
+                iva: number | null;
+                isr: number | null;
+              }[];
+            }
+          >();
 
-        for (const income of incomes) {
-          const key = income.clientId ?? SIN_CLIENTE;
-          const group = groups.get(key) ?? {
-            clientId: income.clientId,
-            name: income.client?.name ?? "Sin cliente",
-            color: income.client?.color ?? null,
-            icon: income.client?.icon ?? null,
-            rows: [],
-          };
-          group.rows.push(income);
-          groups.set(key, group);
-        }
-
-        const totals = roundTotals(sumIncomeTotals(incomes));
-
-        const clients = [...groups.values()]
-          .map((group) => {
-            const groupTotals = roundTotals(sumIncomeTotals(group.rows));
-            return {
-              clientId: group.clientId,
-              name: group.name,
-              color: group.color,
-              icon: group.icon,
-              count: group.rows.length,
-              ...groupTotals,
-              // El peso se calcula aquí para que ninguna pantalla lo vuelva a
-              // dividir mal.
-              share: totals.net ? (groupTotals.net / totals.net) * 100 : 0,
+          for (const income of incomes) {
+            const key = income.clientId ?? SIN_CLIENTE;
+            const group = groups.get(key) ?? {
+              clientId: income.clientId,
+              name: income.client?.name ?? "Sin cliente",
+              color: income.client?.color ?? null,
+              icon: income.client?.icon ?? null,
+              rows: [],
             };
-          })
-          .sort((a, b) => b.net - a.net);
+            group.rows.push(income);
+            groups.set(key, group);
+          }
 
-        return {
-          result: {
+          const totals = roundTotals(sumIncomeTotals(incomes));
+
+          const clients = [...groups.values()]
+            .map((group) => {
+              const groupTotals = roundTotals(sumIncomeTotals(group.rows));
+              return {
+                clientId: group.clientId,
+                name: group.name,
+                color: group.color,
+                icon: group.icon,
+                count: group.rows.length,
+                ...groupTotals,
+                // El peso se calcula aquí para que ninguna pantalla lo vuelva a
+                // dividir mal.
+                share: totals.net ? (groupTotals.net / totals.net) * 100 : 0,
+              };
+            })
+            .sort((a, b) => b.net - a.net);
+
+          return {
             from,
             to,
             clients,
             totals: { ...totals, count: incomes.length },
-          },
-          status: 200,
-          error: null,
-          message: "Income by client fetched successfully",
-        };
-      } catch (error) {
-        console.error(error);
-        return {
-          result: null,
-          status: 500,
-          error: error,
-          message: "Income by client fetching failed",
-        };
-      }
-    }),
+          };
+        },
+      ),
+    ),
 
   /**
    * Cuánto del saldo no es tuyo. NO es un cálculo fiscal y el resultado está
@@ -226,22 +342,22 @@ export const useAnalytics = createTRPCRouter({
    * superior del IVA, no incluye ISR por pagar, y viene con las salvedades
    * dentro del propio payload para que la pantalla no pueda omitirlas.
    */
-  getTaxReserve: publicProcedure
-    .input(periodInput)
-    .query(async ({ input, ctx }) => {
-      const { from, to } = await resolvePeriod(ctx.db, input);
-
-      try {
-        const cycleStartDay = await getCycleStartDay(ctx.db);
+  getTaxReserve: ledgerProcedure.input(periodInput).query(({ input, ctx }) =>
+    respond(
+      { ok: "Apartado de IVA", error: "No se pudo calcular el apartado" },
+      async () => {
+        const { workspaceId } = ctx.viewer;
+        const { from, to } = await resolvePeriod(ctx.db, ctx.viewer, input);
+        const cycleStartDay = await getCycleStartDay(ctx.db, workspaceId);
         const span = { gte: from, lt: to };
 
         const [incomes, expenses] = await Promise.all([
           ctx.db.income.findMany({
-            where: { date: span },
+            where: { workspaceId, date: span },
             select: { amount: true, iva: true, isr: true },
           }),
           ctx.db.expense.findMany({
-            where: { date: span },
+            where: { workspaceId, date: span },
             select: { iva: true },
           }),
         ]);
@@ -285,36 +401,24 @@ export const useAnalytics = createTRPCRouter({
         }
 
         return {
-          result: {
-            from,
-            to,
-            income,
-            ivaTrasladadoCobrado: income.iva,
-            isrRetenido: income.isr,
-            ivaAcreditableCapturado,
-            reservaSugerida: reserve,
-            coverage: {
-              expensesInRange: expenses.length,
-              expensesConIvaCapturado: expensesWithIva.length,
-              cobrosSinImpuestos: uninvoicedCount,
-            },
-            /** Bandera explícita para que la UI y el chat no tengan que
-             *  inferir el tono correcto a partir del nombre de los campos. */
-            isFiscalCalculation: false as const,
-            disclaimers,
+          from,
+          to,
+          income,
+          ivaTrasladadoCobrado: income.iva,
+          isrRetenido: income.isr,
+          ivaAcreditableCapturado,
+          reservaSugerida: reserve,
+          coverage: {
+            expensesInRange: expenses.length,
+            expensesConIvaCapturado: expensesWithIva.length,
+            cobrosSinImpuestos: uninvoicedCount,
           },
-          status: 200,
-          error: null,
-          message: "Tax reserve fetched successfully",
+          /** Bandera explícita para que la UI y el chat no tengan que
+           *  inferir el tono correcto a partir del nombre de los campos. */
+          isFiscalCalculation: false as const,
+          disclaimers,
         };
-      } catch (error) {
-        console.error(error);
-        return {
-          result: null,
-          status: 500,
-          error: error,
-          message: "Tax reserve fetching failed",
-        };
-      }
-    }),
+      },
+    ),
+  ),
 });

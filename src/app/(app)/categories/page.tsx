@@ -107,8 +107,7 @@ export default function CategoriesPage() {
     0,
   );
   const totalSpent = categories.reduce(
-    (sum, category) =>
-      sum + category.expenses.reduce((acc, item) => acc + item.amount, 0),
+    (sum, category) => sum + category.spent,
     0,
   );
 
@@ -179,10 +178,7 @@ export default function CategoriesPage() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {categories.map((category) => {
-            const spent = category.expenses.reduce(
-              (sum, expense) => sum + expense.amount,
-              0,
-            );
+            const { spent } = category;
             const usage = category.budget ? (spent / category.budget) * 100 : 0;
             const isOver = Boolean(category.budget) && usage > 100;
 

@@ -1,10 +1,15 @@
-import { useSettings } from "~/server/api/routers/settings";
 import { createCallerFactory, createTRPCRouter } from "~/server/api/trpc";
-import { useExpenses } from "./routers/expenses";
-import { useCategories } from "./routers/categories";
-import { useIncomes } from "./routers/incomes";
-import { useClients } from "./routers/clients";
 import { useAnalytics } from "./routers/analytics";
+import { useBilling } from "./routers/billing";
+import { useCalendar } from "./routers/calendar";
+import { useCategories } from "./routers/categories";
+import { useClients } from "./routers/clients";
+import { useExpenses } from "./routers/expenses";
+import { useIncomes } from "./routers/incomes";
+import { useMembers } from "./routers/members";
+import { useRecurring } from "./routers/recurring";
+import { useSettings } from "./routers/settings";
+import { useWorkspaces } from "./routers/workspaces";
 
 /**
  * This is the primary router for your server.
@@ -12,8 +17,13 @@ import { useAnalytics } from "./routers/analytics";
  * All routers added in /api/routers should be manually added here.
  */
 export const appRouter = createTRPCRouter({
+  useWorkspaces,
+  useMembers,
+  useBilling,
   useSettings,
   useExpenses,
+  useRecurring,
+  useCalendar,
   useCategories,
   useIncomes,
   useClients,

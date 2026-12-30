@@ -141,7 +141,7 @@ export function ExpenseChat() {
             size="sm"
             className="text-muted-foreground"
             onClick={() => {
-              stop();
+              void stop();
               setMessages([]);
             }}
           >

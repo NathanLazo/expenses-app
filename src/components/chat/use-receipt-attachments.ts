@@ -5,10 +5,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { useDiscardReceipt } from "~/components/expenses/receipt-field";
+import { useWorkspace } from "~/components/workspace/workspace-provider";
 import {
   ACCEPTED_RECEIPT_TYPES,
   MAX_RECEIPT_BYTES,
   compressReceiptImage,
+  receiptPrefix,
 } from "~/lib/receipt-image";
 
 export type ChatAttachment = {
@@ -31,7 +33,8 @@ export type ChatAttachment = {
 function readAsDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
+    // `readAsDataURL` siempre entrega texto; el tipo cubre también los búferes.
+    reader.onload = () => resolve(reader.result as string);
     reader.onerror = () => reject(new Error("No se pudo leer la imagen"));
     reader.readAsDataURL(file);
   });
@@ -46,6 +49,8 @@ function readAsDataUrl(file: File) {
 export function useReceiptAttachments() {
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const discardReceipt = useDiscardReceipt();
+  const { workspace } = useWorkspace();
+  const folder = receiptPrefix(workspace.id);
 
   // Los objectURL se revocan al desmontar; guardarlos en un ref evita que el
   // efecto dependa de la lista y los revoque en cada render.
@@ -106,7 +111,7 @@ export function useReceiptAttachments() {
           }
 
           try {
-            const blob = await upload(`tickets/${optimized.name}`, optimized, {
+            const blob = await upload(`${folder}${optimized.name}`, optimized, {
               access: "public",
               handleUploadUrl: "/api/receipts/upload",
               contentType: optimized.type,
@@ -142,7 +147,7 @@ export function useReceiptAttachments() {
         }
       }
     },
-    [update],
+    [folder, update],
   );
 
   const remove = useCallback(

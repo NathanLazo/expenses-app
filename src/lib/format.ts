@@ -61,7 +61,9 @@ export function formatExpenseTitle(expense: {
   description: string | null;
   category: { name: string };
 }) {
-  return expense.description?.trim() || expense.category.name;
+  return hasExpenseDescription(expense)
+    ? expense.description!.trim()
+    : expense.category.name;
 }
 
 /** True cuando el gasto trae nota propia (y no el nombre de la categoría). */

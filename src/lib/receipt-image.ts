@@ -2,7 +2,13 @@
 const MAX_EDGE = 1600;
 const JPEG_QUALITY = 0.82;
 
+/** 8 MB: suficiente para una foto ya comprimida en el cliente. */
 export const MAX_RECEIPT_BYTES = 8 * 1024 * 1024;
+
+/** Carpeta del store donde viven las imágenes de un espacio de trabajo. El
+ *  servidor sólo firma subidas ahí, y sólo acepta URLs que salgan de ahí. */
+export const receiptPrefix = (workspaceId: string) =>
+  `receipts/${workspaceId}/`;
 
 export const ACCEPTED_RECEIPT_TYPES = [
   "image/jpeg",

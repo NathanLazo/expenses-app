@@ -7,10 +7,12 @@ import { toast } from "sonner";
 
 import { Button } from "~/components/ui/button";
 import { Progress } from "~/components/ui/progress";
+import { useWorkspace } from "~/components/workspace/workspace-provider";
 import {
   ACCEPTED_RECEIPT_TYPES,
   MAX_RECEIPT_BYTES,
   compressReceiptImage,
+  receiptPrefix,
 } from "~/lib/receipt-image";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
@@ -36,7 +38,6 @@ export function useDiscardReceipt() {
  */
 const COPY = {
   ticket: {
-    folder: "tickets",
     attached: "Ticket adjuntado",
     uploadError: "No se pudo subir el ticket",
     alt: "Foto del ticket",
@@ -44,7 +45,6 @@ const COPY = {
     remove: "Quitar ticket",
   },
   factura: {
-    folder: "facturas",
     attached: "Factura adjuntada",
     uploadError: "No se pudo subir la factura",
     alt: "Foto de la factura",
@@ -61,7 +61,7 @@ type ReceiptFieldProps = {
   onUploadingChange?: (uploading: boolean) => void;
   onPreview?: (url: string) => void;
   disabled?: boolean;
-  /** Qué se está adjuntando; cambia los textos y la carpeta del store. */
+  /** Qué se está adjuntando; sólo cambia los textos. */
   kind?: keyof typeof COPY;
 };
 
@@ -81,6 +81,7 @@ export function ReceiptField({
   const [localPreview, setLocalPreview] = useState<string | null>(null);
   const [hasCamera, setHasCamera] = useState(false);
 
+  const { workspace } = useWorkspace();
   const discardReceipt = useDiscardReceipt();
 
   const isUploading = progress !== null;
@@ -124,12 +125,16 @@ export function ReceiptField({
         return;
       }
 
-      const blob = await upload(`${copy.folder}/${optimized.name}`, optimized, {
-        access: "public",
-        handleUploadUrl: "/api/receipts/upload",
-        contentType: optimized.type,
-        onUploadProgress: ({ percentage }) => setProgress(percentage),
-      });
+      const blob = await upload(
+        `${receiptPrefix(workspace.id)}${optimized.name}`,
+        optimized,
+        {
+          access: "public",
+          handleUploadUrl: "/api/receipts/upload",
+          contentType: optimized.type,
+          onUploadProgress: ({ percentage }) => setProgress(percentage),
+        },
+      );
 
       // Si esto era un reemplazo, la foto anterior ya no le sirve a nadie.
       const replaced = value;

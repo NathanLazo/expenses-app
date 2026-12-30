@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "~/components/ui/select";
 import { useAppSettings } from "~/hooks/use-app-settings";
+import { formatExpenseTitle } from "~/lib/format";
 import { api } from "~/trpc/react";
 
 const ALL_CATEGORIES = "all";
@@ -57,7 +58,7 @@ export default function ExpensesPage() {
 
     return expenses.filter(
       (expense) =>
-        expense.description?.toLowerCase().includes(query) ||
+        formatExpenseTitle(expense).toLowerCase().includes(query) ||
         expense.category.name.toLowerCase().includes(query),
     );
   }, [expenses, search]);

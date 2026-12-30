@@ -3,7 +3,6 @@ import "~/styles/globals.css";
 import { type Metadata } from "next";
 import { Space_Grotesk } from "next/font/google";
 
-import { AppShell } from "~/components/layout/app-shell";
 import { Providers } from "~/components/providers";
 import { siteConfig, siteUrl } from "~/lib/seo";
 
@@ -68,9 +67,7 @@ export default function RootLayout({
   return (
     <html lang="es" className={spaceGrotesk.variable} suppressHydrationWarning>
       <body className="min-h-svh antialiased">
-        <Providers>
-          <AppShell>{children}</AppShell>
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );

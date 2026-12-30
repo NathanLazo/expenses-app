@@ -1,0 +1,72 @@
+"use client";
+
+import { createContext, useContext, useMemo } from "react";
+
+import { api, type RouterOutputs } from "~/trpc/react";
+
+export type SessionSnapshot = NonNullable<
+  RouterOutputs["useWorkspaces"]["getSession"]["result"]
+>;
+export type CurrentWorkspace = NonNullable<SessionSnapshot["current"]>;
+
+type WorkspaceContextValue = Omit<SessionSnapshot, "current"> & {
+  workspace: CurrentWorkspace;
+  /** Falso con la prueba vencida y sin plan: el espacio queda de sólo lectura. */
+  canWrite: boolean;
+  /** Dueña y administradores: ajustes del espacio, miembros e invitaciones. */
+  canManage: boolean;
+  isOwner: boolean;
+};
+
+const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
+
+/**
+ * Quién usa la app y en qué espacio. El layout ya leyó la sesión para decidir si
+ * deja pasar, así que esos datos entran como iniciales y la navegación nunca
+ * aparece vacía; después React Query los mantiene al día.
+ */
+export function WorkspaceProvider({
+  initialSession,
+  children,
+}: {
+  initialSession: SessionSnapshot & { current: CurrentWorkspace };
+  children: React.ReactNode;
+}) {
+  const { data } = api.useWorkspaces.getSession.useQuery(undefined, {
+    initialData: {
+      result: initialSession,
+      error: null,
+      status: 200,
+      message: "",
+    },
+  });
+
+  const value = useMemo(() => {
+    const { current, ...session } = data.result ?? initialSession;
+    // Sin espacio, el siguiente render del layout manda a crear uno; mientras,
+    // se conserva el último conocido para no desmontar la pantalla.
+    const workspace = current ?? initialSession.current;
+
+    return {
+      ...session,
+      workspace,
+      canWrite: workspace.access.canWrite,
+      canManage: workspace.role !== "MEMBER",
+      isOwner: workspace.role === "OWNER",
+    };
+  }, [data, initialSession]);
+
+  return (
+    <WorkspaceContext.Provider value={value}>
+      {children}
+    </WorkspaceContext.Provider>
+  );
+}
+
+export function useWorkspace() {
+  const context = useContext(WorkspaceContext);
+  if (!context) {
+    throw new Error("useWorkspace debe usarse dentro de WorkspaceProvider");
+  }
+  return context;
+}

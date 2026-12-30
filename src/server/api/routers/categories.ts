@@ -1,177 +1,168 @@
 import { z } from "zod";
 
-import { createTRPCRouter, publicProcedure } from "~/server/api/trpc";
+import { cleanText } from "~/lib/text";
+import { DomainError, respond } from "~/server/api/contract";
 import { periodInput, resolvePeriod } from "~/server/api/period";
+import {
+  createTRPCRouter,
+  ledgerProcedure,
+  writeProcedure,
+} from "~/server/api/trpc";
+import { deleteReceipts } from "~/server/blob";
+
+const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const icon = z.string().min(1).max(16);
+const budget = z.number().finite().positive().max(1_000_000_000);
 
 export const useCategories = createTRPCRouter({
-  getAll: publicProcedure
+  /**
+   * `spent` y `spentCount` son del periodo pedido (por defecto el ciclo
+   * vigente), que es contra lo que se compara el presupuesto; `_count` es de
+   * toda la historia, para avisar cuántos gastos se irían al borrarla.
+   */
+  getAll: ledgerProcedure
     .input(periodInput.optional())
-    .query(async ({ input, ctx }) => {
-      // `expenses` trae sólo los del periodo pedido (por defecto el ciclo
-      // vigente), que es contra lo que se compara el presupuesto.
-      const { from, to } = await resolvePeriod(ctx.db, input ?? {});
+    .query(({ input, ctx }) =>
+      respond(
+        {
+          ok: "Categorías del espacio",
+          error: "No se pudieron leer las categorías",
+        },
+        async () => {
+          const { workspaceId } = ctx.viewer;
+          const { from, to } = await resolvePeriod(
+            ctx.db,
+            ctx.viewer,
+            input ?? {},
+          );
 
-      try {
-        const categories = await ctx.db.category.findMany({
-          include: {
-            expenses: {
-              where: {
-                date: { gte: from, lt: to },
+          const [categories, groups] = await Promise.all([
+            ctx.db.category.findMany({
+              where: { workspaceId },
+              include: {
+                _count: { select: { expenses: true, recurringExpenses: true } },
               },
-            },
-            _count: {
-              select: { expenses: true },
-            },
-          },
-          orderBy: { createdAt: "desc" },
-        });
+              orderBy: { createdAt: "desc" },
+            }),
+            ctx.db.expense.groupBy({
+              by: ["categoryId"],
+              where: { workspaceId, date: { gte: from, lt: to } },
+              _sum: { amount: true },
+              _count: { _all: true },
+            }),
+          ]);
 
-        if (!categories) {
-          return {
-            error: categories,
-            result: null,
-            status: 200,
-            message: "Categories not found",
-          };
-        }
+          const byCategory = new Map(
+            groups.map((group) => [group.categoryId, group]),
+          );
 
-        return {
-          error: null,
-          result: categories,
-          status: 200,
-          message: "Categories fetched successfully",
-        };
-      } catch (error) {
-        console.error(error);
-        return {
-          error: error,
-          result: null,
-          status: 500,
-          message: "Failed to fetch categories",
-        };
-      }
-    }),
+          return categories.map((category) => {
+            const group = byCategory.get(category.id);
+            return {
+              ...category,
+              spent: group?._sum.amount ?? 0,
+              spentCount: group?._count._all ?? 0,
+            };
+          });
+        },
+      ),
+    ),
 
-  create: publicProcedure
+  create: writeProcedure
     .input(
       z.object({
-        name: z.string().min(1),
-        description: z.string().optional(),
-        color: z.string().default("#3B82F6"),
-        icon: z.string().default("💰"),
-        budget: z.number().optional(),
+        name: z.string().trim().min(1).max(40),
+        description: z.string().max(200).nullish(),
+        color: color.default("#3B82F6"),
+        icon: icon.default("💰"),
+        budget: budget.nullish(),
       }),
     )
-    .mutation(async ({ input, ctx }) => {
-      try {
-        const category = await ctx.db.category.create({
-          data: {
-            ...input,
-          },
-        });
+    .mutation(({ input, ctx }) =>
+      respond(
+        { ok: "Categoría creada", error: "No se pudo crear la categoría" },
+        () =>
+          ctx.db.category.create({
+            data: {
+              ...input,
+              description: cleanText(input.description),
+              workspaceId: ctx.viewer.workspaceId,
+            },
+          }),
+      ),
+    ),
 
-        if (!category) {
-          return {
-            error: category,
-            result: null,
-            status: 200,
-            message: "Category created successfully",
-          };
-        }
-
-        return {
-          error: null,
-          result: category,
-          status: 200,
-          message: "Category created successfully",
-        };
-      } catch (error) {
-        console.error(error);
-        return {
-          error: error,
-          result: null,
-          status: 500,
-          message: "Failed to create category",
-        };
-      }
-    }),
-
-  update: publicProcedure
+  update: writeProcedure
     .input(
       z.object({
         id: z.string(),
-        name: z.string().min(1).optional(),
-        description: z.string().optional(),
-        color: z.string().optional(),
-        icon: z.string().optional(),
-        budget: z.number().optional(),
+        name: z.string().trim().min(1).max(40).optional(),
+        description: z.string().max(200).nullish(),
+        color: color.optional(),
+        icon: icon.optional(),
+        // `null` quita el presupuesto; `undefined` lo deja como estaba.
+        budget: budget.nullish(),
       }),
     )
-    .mutation(async ({ input, ctx }) => {
-      const { id, ...data } = input;
-      try {
-        const category = await ctx.db.category.update({
-          where: { id },
-          data,
-        });
+    .mutation(({ input, ctx }) =>
+      respond(
+        {
+          ok: "Categoría actualizada",
+          error: "No se pudo actualizar la categoría",
+        },
+        () => {
+          const { id, description, ...data } = input;
+          return ctx.db.category.update({
+            where: { id, workspaceId: ctx.viewer.workspaceId },
+            data: {
+              ...data,
+              ...(description === undefined
+                ? {}
+                : { description: cleanText(description) }),
+            },
+          });
+        },
+      ),
+    ),
 
-        if (!category) {
-          return {
-            error: category,
-            result: null,
-            status: 200,
-            message: "Category updated successfully",
-          };
-        }
-
-        return {
-          error: null,
-          result: category,
-          status: 200,
-          message: "Category updated successfully",
-        };
-      } catch (error) {
-        console.error(error);
-        return {
-          error: error,
-          result: null,
-          status: 500,
-          message: "Failed to update category",
-        };
-      }
-    }),
-
-  delete: publicProcedure
+  delete: writeProcedure
     .input(z.object({ id: z.string() }))
-    .mutation(async ({ input, ctx }) => {
-      try {
-        const category = await ctx.db.category.delete({
-          where: { id: input.id },
-        });
+    .mutation(({ input, ctx }) =>
+      respond(
+        {
+          ok: "Categoría eliminada",
+          error: "No se pudo eliminar la categoría",
+        },
+        async () => {
+          const { workspaceId } = ctx.viewer;
+          const scope = { categoryId: input.id, workspaceId };
 
-        if (!category) {
-          return {
-            error: category,
-            result: null,
-            status: 200,
-            message: "Category deleted successfully",
-          };
-        }
+          const recurring = await ctx.db.recurringExpense.count({
+            where: scope,
+          });
+          if (recurring > 0) {
+            throw new DomainError(
+              "CONFLICT",
+              recurring === 1
+                ? "Tiene una suscripción. Cámbiala de categoría antes de eliminarla"
+                : `Tiene ${recurring} suscripciones. Cámbialas de categoría antes de eliminarla`,
+            );
+          }
 
-        return {
-          error: null,
-          result: category,
-          status: 200,
-          message: "Category deleted successfully",
-        };
-      } catch (error) {
-        console.error(error);
-        return {
-          error: error,
-          result: null,
-          status: 500,
-          message: "Failed to delete category",
-        };
-      }
-    }),
+          // Los gastos se van en cascada con la categoría; sus fotos no, así
+          // que se anotan antes para borrarlas después.
+          const receipts = await ctx.db.expense.findMany({
+            where: { ...scope, image: { not: null } },
+            select: { image: true },
+          });
+
+          const category = await ctx.db.category.delete({
+            where: { id: input.id, workspaceId },
+          });
+          await deleteReceipts(receipts.map((expense) => expense.image));
+
+          return category;
+        },
+      ),
+    ),
 });

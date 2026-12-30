@@ -84,8 +84,7 @@ export default function ReportsPage() {
   const { data: trendResponse, isLoading: trendLoading } =
     api.useAnalytics.getTrend.useQuery({
       count: 6,
-      anchorMonth: month,
-      anchorYear: year,
+      anchor: { month, year },
     });
   const { data: byClientResponse, isLoading: byClientLoading } =
     api.useAnalytics.getIncomeByClient.useQuery({ from, to });
