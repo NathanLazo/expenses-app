@@ -9,7 +9,7 @@ import { StatCard } from "~/components/common/stat-card";
 import { useExpenseDialog } from "~/components/expenses/expense-dialog-provider";
 import {
   ExpenseList,
-  ExpenseListSkeleton,
+  RowsSkeleton,
 } from "~/components/expenses/expense-list";
 import { usePeriod } from "~/components/providers/period-provider";
 import { Button } from "~/components/ui/button";
@@ -135,7 +135,7 @@ export default function ExpensesPage() {
           </div>
 
           {isLoading ? (
-            <ExpenseListSkeleton />
+            <RowsSkeleton />
           ) : filtered.length > 0 ? (
             <ExpenseList expenses={filtered} />
           ) : hasFilters ? (

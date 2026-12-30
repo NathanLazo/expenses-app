@@ -1,6 +1,7 @@
 import { IncomeKind } from "@prisma/client";
 import { z } from "zod";
 
+import { civilToday } from "~/lib/civil-date";
 import { bucketByCycle, buildCycleSeries } from "~/lib/cycles";
 import { roundToCents, sumIncomeTotals } from "~/lib/income";
 import { DomainError, respond } from "~/server/api/contract";
@@ -15,6 +16,10 @@ import { expenseInclude } from "./expenses";
 
 const SIN_CLIENTE = "__sin_cliente__";
 const RECENT_EXPENSES = 6;
+/** Los próximos cobros se asoman al mes siguiente: a fin de mes, los que
+ *  importan son los del día 1. */
+const NEXT_CHARGES = 6;
+const CHARGES_AHEAD_MS = 45 * 24 * 60 * 60 * 1000;
 
 /** Redondea a centavos una vez por bucket, nunca por fila: redondear cada
  *  movimiento introduce un sesgo que se acumula en la misma dirección. */
@@ -47,9 +52,15 @@ export const useAnalytics = createTRPCRouter({
       respond(
         { ok: "Resumen del periodo", error: "No se pudo armar el resumen" },
         async () => {
-          const { workspaceId } = ctx.viewer;
+          const { workspaceId, timeZone } = ctx.viewer;
           const current = { gte: input.from, lt: input.to };
           const previous = { gte: input.previousFrom, lt: input.from };
+
+          const now = new Date();
+          const isOpen = input.from <= now && now < input.to;
+          const horizon = new Date(
+            Math.max(input.to.getTime(), now.getTime() + CHARGES_AHEAD_MS),
+          );
 
           const [
             daily,
@@ -61,7 +72,7 @@ export const useAnalytics = createTRPCRouter({
             previousIncomes,
             recurring,
             recent,
-            upcoming,
+            nextCharges,
           ] = await Promise.all([
             ctx.db.expense.findMany({
               where: { workspaceId, date: current },
@@ -112,8 +123,13 @@ export const useAnalytics = createTRPCRouter({
               orderBy: [{ date: "desc" }, { createdAt: "desc" }],
               take: RECENT_EXPENSES,
             }),
-            listUpcomingCharges(ctx.db, ctx.viewer, input.to),
+            isOpen ? listUpcomingCharges(ctx.db, ctx.viewer, horizon) : [],
           ]);
+
+          const endsOn = civilToday(timeZone, input.to);
+          const upcoming = nextCharges.filter(
+            ({ chargeOn }) => chargeOn < endsOn,
+          );
 
           const sum = (rows: { amount: number }[]) =>
             roundToCents(rows.reduce((total, row) => total + row.amount, 0));
@@ -152,8 +168,11 @@ export const useAnalytics = createTRPCRouter({
               }))
               .sort((a, b) => b.total - a.total),
             recent,
+            /** Los que faltan dentro del periodo. */
             upcoming,
             upcomingTotal: sum(upcoming),
+            /** Los siguientes, caigan o no en el periodo. */
+            nextCharges: nextCharges.slice(0, NEXT_CHARGES),
           };
         },
       ),
