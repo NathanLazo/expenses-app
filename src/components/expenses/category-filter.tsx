@@ -2,6 +2,7 @@
 
 import * as RadioGroup from "@radix-ui/react-radio-group";
 
+import { CHIP_CLASS } from "~/components/forms/chip";
 import { cn } from "~/lib/utils";
 
 /** Radix no admite un valor vacío: así se llama "todas". */
@@ -16,8 +17,10 @@ export type CategoryShare = {
   count: number;
 };
 
-const CHIP_CLASS =
-  "text-ui focus-visible:ring-ring/50 data-[state=checked]:bg-accent data-[state=unchecked]:text-muted-foreground data-[state=unchecked]:hover:bg-accent/50 data-[state=checked]:border-ring pointer-coarse:h-10 inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 transition-[background-color,border-color,color,transform] duration-150 outline-none focus-visible:ring-[3px] active:scale-[0.97] motion-reduce:active:scale-100";
+const FILTER_CLASS = cn(
+  CHIP_CLASS,
+  "data-[state=checked]:bg-accent data-[state=checked]:border-ring data-[state=unchecked]:text-muted-foreground data-[state=unchecked]:hover:bg-accent/50",
+);
 
 /**
  * De qué está hecho el total. La barra reparte el gasto entre las categorías y
@@ -63,14 +66,14 @@ export function CategoryFilter({
         // relleno evita que se recorte el anillo de foco.
         className="-mx-4 -my-1 flex scrollbar-none gap-2 overflow-x-auto px-4 py-1 @2xl:flex-wrap"
       >
-        <RadioGroup.Item value={ALL} className={CHIP_CLASS}>
+        <RadioGroup.Item value={ALL} className={FILTER_CLASS}>
           Todas
           <span className="text-muted-foreground text-xs tabular-nums">
             {count}
           </span>
         </RadioGroup.Item>
         {categories.map(({ id, name, icon, count: rows }) => (
-          <RadioGroup.Item key={id} value={id} className={CHIP_CLASS}>
+          <RadioGroup.Item key={id} value={id} className={FILTER_CLASS}>
             <span aria-hidden>{icon}</span>
             <span className="max-w-40 truncate">{name}</span>
             <span className="text-muted-foreground text-xs tabular-nums">

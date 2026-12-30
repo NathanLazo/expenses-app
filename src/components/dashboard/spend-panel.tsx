@@ -16,6 +16,7 @@ import { useAppSettings } from "~/hooks/use-app-settings";
 import { createHref } from "~/hooks/use-create-param";
 import { formatDayOfMonth, inPeriod, MONTH_NAMES } from "~/lib/format";
 import { buildSpendPace } from "~/lib/spend-pace";
+import { capitalize } from "~/lib/text";
 import type { RouterOutputs } from "~/trpc/react";
 
 const SpendPaceChart = dynamic(
@@ -186,9 +187,6 @@ export function SpendPanel({
     </section>
   );
 }
-
-const capitalize = (text: string) =>
-  text.charAt(0).toUpperCase() + text.slice(1);
 
 const NOTE_LINK_CLASS =
   "text-foreground decoration-border hover:decoration-foreground focus-visible:ring-ring/50 rounded-sm font-medium underline underline-offset-4 transition-colors duration-150 outline-none focus-visible:ring-[3px]";

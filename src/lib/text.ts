@@ -6,6 +6,10 @@ export function cleanText(value: string | null | undefined): string | null {
   return text;
 }
 
+/** Sólo la primera letra: "marzo de 2027" pasa a "Marzo de 2027". */
+export const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
+
 /** Iniciales para un avatar sin foto. */
 export function initials(value: string) {
   const words = value.trim().split(/\s+/);

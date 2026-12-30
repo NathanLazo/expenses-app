@@ -4,8 +4,10 @@ import * as RadioGroup from "@radix-ui/react-radio-group";
 import { Check } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { CHIP_CLASS } from "~/components/forms/chip";
 import { Button } from "~/components/ui/button";
 import type { CategoryWithStats } from "~/lib/api-types";
+import { cn } from "~/lib/utils";
 
 /** Con más que esto, el resto espera detrás de un botón. */
 const VISIBLE = 9;
@@ -57,7 +59,10 @@ export function CategoryPicker({
         <RadioGroup.Item
           key={id}
           value={id}
-          className="group text-ui focus-visible:ring-ring/50 data-[state=unchecked]:hover:bg-accent/60 relative inline-flex h-8 max-w-full items-center gap-1.5 rounded-md border px-2.5 transition-[background-color,border-color,transform] duration-150 outline-none focus-visible:ring-[3px] active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 data-[state=checked]:border-(--category) data-[state=checked]:bg-(--category)/12 data-[state=checked]:font-medium motion-reduce:active:scale-100 pointer-coarse:h-10"
+          className={cn(
+            CHIP_CLASS,
+            "group data-[state=unchecked]:hover:bg-accent/50 data-[state=checked]:border-(--category) data-[state=checked]:bg-(--category)/12 data-[state=checked]:font-medium",
+          )}
           style={{ "--category": color } as React.CSSProperties}
         >
           <span aria-hidden>{icon}</span>

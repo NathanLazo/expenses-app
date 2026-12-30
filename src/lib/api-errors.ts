@@ -42,10 +42,13 @@ export function withToasts<
 >({
   success,
   error,
+  undo,
   onDone,
 }: {
   success?: string;
   error: string;
+  /** Lo reversible no pide confirmación: se hace y se ofrece deshacerlo. */
+  undo?: () => void;
   onDone?: (result: NonNullable<T["result"]>) => void;
 }) {
   return {
@@ -54,7 +57,12 @@ export function withToasts<
         toast.error(data.message || error);
         return;
       }
-      if (success) toast.success(success);
+      if (success) {
+        toast.success(
+          success,
+          undo ? { action: { label: "Deshacer", onClick: undo } } : undefined,
+        );
+      }
       onDone?.(data.result as NonNullable<T["result"]>);
     },
     onError: (cause: unknown) => {

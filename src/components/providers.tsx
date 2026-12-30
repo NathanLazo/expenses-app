@@ -16,7 +16,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     >
       <TRPCReactProvider>
         <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
-        <Toaster closeButton containerAriaLabel="Notificaciones" />
+        <Toaster containerAriaLabel="Notificaciones" />
         <PWAInstallPrompt />
       </TRPCReactProvider>
     </ThemeProvider>

@@ -25,6 +25,11 @@ export type CategoryWithStats = NonNullable<
   RouterOutputs["useCategories"]["getAll"]["result"]
 >[number];
 
+/** Suscripción con lo que ya cobró y el recordatorio de quien la mira. */
+export type Subscription = NonNullable<
+  RouterOutputs["useRecurring"]["getAll"]["result"]
+>[number];
+
 /**
  * Los procedimientos no lanzan errores: devuelven `status` y `result`.
  * Este helper evita que cada pantalla asuma que todo salió bien.

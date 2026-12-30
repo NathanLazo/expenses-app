@@ -3,6 +3,8 @@ import type { Prisma, PrismaClient, RecurringStatus } from "@prisma/client";
 import {
   type CivilDate,
   addCivilDays,
+  civilDate,
+  civilParts,
   civilToUtc,
   civilToday,
   utcToCivil,
@@ -50,7 +52,13 @@ type RecurringRow = Prisma.RecurringExpenseGetPayload<{
   select: ReturnType<typeof recurringSelect>;
 }>;
 
-function toDto(row: RecurringRow, charged?: { count: number; total: number }) {
+type RecentCharge = { on: CivilDate; amount: number };
+
+function toDto(
+  row: RecurringRow,
+  charged?: { count: number; total: number },
+  recentCharges: RecentCharge[] = [],
+) {
   const { reminders, ...rest } = row;
   const amount = row.amount.toNumber();
 
@@ -63,6 +71,8 @@ function toDto(row: RecurringRow, charged?: { count: number; total: number }) {
     yearlyAmount: yearlyAmount(amount, row),
     /** Lo que ya se registró como gasto por esta suscripción. */
     charged: charged ?? { count: 0, total: 0 },
+    /** Los del mes en curso, tal como quedaron registrados. */
+    recentCharges,
     reminder: reminders[0] ?? null,
   };
 }
@@ -75,7 +85,9 @@ export async function listRecurring(
 ): Promise<RecurringItem[]> {
   const { workspaceId, userId } = viewer;
 
-  const [rows, charges] = await Promise.all([
+  const { year, month } = civilParts(civilToday(viewer.timeZone));
+
+  const [rows, charges, recent] = await Promise.all([
     db.recurringExpense.findMany({
       where: { workspaceId },
       select: recurringSelect(userId),
@@ -87,6 +99,15 @@ export async function listRecurring(
       _sum: { amount: true },
       _count: { _all: true },
     }),
+    db.expense.findMany({
+      where: {
+        workspaceId,
+        recurringId: { not: null },
+        chargeOn: { gte: civilToUtc(civilDate(year, month, 1)) },
+      },
+      select: { recurringId: true, chargeOn: true, amount: true },
+      orderBy: { chargeOn: "asc" },
+    }),
   ]);
 
   const chargedBy = new Map(
@@ -96,7 +117,17 @@ export async function listRecurring(
     ]),
   );
 
-  return rows.map((row) => toDto(row, chargedBy.get(row.id)));
+  const recentBy = new Map<string, RecentCharge[]>();
+  for (const { recurringId, chargeOn, amount } of recent) {
+    if (!recurringId || !chargeOn) continue;
+    const list = recentBy.get(recurringId) ?? [];
+    list.push({ on: utcToCivil(chargeOn), amount });
+    recentBy.set(recurringId, list);
+  }
+
+  return rows.map((row) =>
+    toDto(row, chargedBy.get(row.id), recentBy.get(row.id)),
+  );
 }
 
 /**
