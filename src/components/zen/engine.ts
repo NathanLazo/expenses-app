@@ -1,0 +1,240 @@
+import { FRAGMENT_SHADER, STONE_COUNT, VERTEX_SHADER } from "./shader";
+
+type Spring = { value: number; velocity: number; target: number };
+
+/** Resorte críticamente amortiguado con solución exacta: da el mismo resultado
+ *  a 120 fps que en un equipo que pinta 5. */
+function step(spring: Spring, speed: number, dt: number) {
+  const offset = spring.value - spring.target;
+  const drift = spring.velocity + speed * offset;
+  const decay = Math.exp(-speed * dt);
+  spring.value = spring.target + (offset + drift * dt) * decay;
+  spring.velocity = (drift - speed * (offset + drift * dt)) * decay;
+
+  if (
+    Math.abs(spring.value - spring.target) < 0.0005 &&
+    Math.abs(spring.velocity) < 0.001
+  ) {
+    spring.value = spring.target;
+    spring.velocity = 0;
+    return false;
+  }
+  return true;
+}
+
+const spring = (value: number): Spring => ({
+  value,
+  velocity: 0,
+  target: value,
+});
+
+const DROP_SPEED = 5.2;
+const TILT_SPEED = 4;
+const STAGGER_MS = 170;
+const WAVE_MS = 1700;
+const MAX_PIXEL_RATIO = 1.5;
+
+/** Lee un token de color como RGB lineal. El canvas 2D resuelve cualquier
+ *  notación de CSS, incluido `oklch`. */
+function readToken(probe: CanvasRenderingContext2D, name: string) {
+  const styles = getComputedStyle(document.documentElement);
+  probe.fillStyle = styles.getPropertyValue(name);
+  probe.fillRect(0, 0, 1, 1);
+  const [r = 0, g = 0, b = 0] = probe.getImageData(0, 0, 1, 1).data;
+  return [r, g, b].map((channel) => Math.pow(channel / 255, 2.2)) as [
+    number,
+    number,
+    number,
+  ];
+}
+
+function compile(gl: WebGL2RenderingContext, type: number, source: string) {
+  const shader = gl.createShader(type);
+  if (!shader) return null;
+  gl.shaderSource(shader, source);
+  gl.compileShader(shader);
+  return shader;
+}
+
+function link(gl: WebGL2RenderingContext) {
+  const program = gl.createProgram();
+  const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
+  const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT_SHADER);
+  if (!vertex || !fragment) return null;
+
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    console.error("[zen]", gl.getShaderInfoLog(fragment));
+    return null;
+  }
+  return program;
+}
+
+export type ZenEngine = {
+  setCount: (count: number) => void;
+  setTilt: (x: number, y: number) => void;
+  destroy: () => void;
+};
+
+/**
+ * Pinta la escena sólo mientras algo se mueve: con las piedras quietas no hay
+ * ningún cuadro pendiente y no gasta batería.
+ */
+export function createZenEngine(
+  canvas: HTMLCanvasElement,
+  { animate }: { animate: boolean },
+): ZenEngine | null {
+  const gl = canvas.getContext("webgl2", {
+    alpha: false,
+    antialias: false,
+    powerPreference: "low-power",
+  });
+  const probe = document
+    .createElement("canvas")
+    .getContext("2d", { willReadFrequently: true });
+  if (!gl || !probe) return null;
+
+  const drops = Array.from({ length: STONE_COUNT }, () => spring(0));
+  /** Destino pedido de cada piedra; la caída escalonada lo aplica después. */
+  const wanted = drops.map(() => 0);
+  const releases = new Set<number>();
+  const tilt = { x: spring(0), y: spring(0) };
+  let waveStart = -Infinity;
+  let frame = 0;
+  let last = 0;
+  let locate: ((name: string) => WebGLUniformLocation | null) | null = null;
+
+  function prepare() {
+    const program = gl && link(gl);
+    if (!gl || !program) return false;
+    gl.useProgram(program);
+    gl.bindVertexArray(gl.createVertexArray());
+    const cache = new Map<string, WebGLUniformLocation | null>();
+    locate = (name) => {
+      if (!cache.has(name)) {
+        cache.set(name, gl.getUniformLocation(program, name));
+      }
+      return cache.get(name) ?? null;
+    };
+    return true;
+  }
+
+  function paintTheme() {
+    if (!gl || !probe || !locate) return;
+    const dark = document.documentElement.classList.contains("dark");
+    gl.uniform3fv(locate("uBackground"), readToken(probe, "--background"));
+    gl.uniform3fv(locate("uSand"), readToken(probe, "--secondary"));
+    gl.uniform3fv(locate("uStoneA"), readToken(probe, "--chart-1"));
+    gl.uniform3fv(locate("uStoneB"), readToken(probe, "--chart-4"));
+    gl.uniform1f(locate("uDark"), dark ? 1 : 0);
+  }
+
+  function draw(now: number) {
+    frame = 0;
+    if (!gl || !locate || gl.isContextLost()) return;
+
+    const dt = Math.min((now - last) / 1000, 1);
+    last = now;
+    let moving = releases.size > 0;
+
+    for (const drop of drops) {
+      const before = drop.value;
+      moving = step(drop, DROP_SPEED, dt) || moving;
+      if (before < 0.985 && drop.value >= 0.985) waveStart = now;
+    }
+    moving = step(tilt.x, TILT_SPEED, dt) || moving;
+    moving = step(tilt.y, TILT_SPEED, dt) || moving;
+
+    const wave = Math.min((now - waveStart) / WAVE_MS, 1);
+    moving ||= wave < 1;
+
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(locate("uResolution"), canvas.width, canvas.height);
+    gl.uniform2f(locate("uTilt"), tilt.x.value, tilt.y.value);
+    gl.uniform1fv(
+      locate("uDrop"),
+      drops.map((drop) => drop.value),
+    );
+    gl.uniform2f(
+      locate("uWave"),
+      1.1 + 3.4 * (1 - Math.pow(1 - wave, 2)),
+      animate ? Math.pow(1 - wave, 2) : 0,
+    );
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    if (moving) frame = requestAnimationFrame(draw);
+  }
+
+  function invalidate() {
+    if (frame) return;
+    last = performance.now();
+    frame = requestAnimationFrame(draw);
+  }
+
+  const resize = new ResizeObserver(() => {
+    const ratio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO);
+    canvas.width = Math.max(1, Math.round(canvas.clientWidth * ratio));
+    canvas.height = Math.max(1, Math.round(canvas.clientHeight * ratio));
+    invalidate();
+  });
+  // next-themes cambia la clase de <html>; leerla ahí evita depender del orden
+  // en que corren los efectos de React.
+  const theme = new MutationObserver(() => {
+    paintTheme();
+    invalidate();
+  });
+
+  const onLost = (event: Event) => event.preventDefault();
+  const onRestored = () => {
+    if (!prepare()) return;
+    paintTheme();
+    invalidate();
+  };
+
+  if (!prepare()) return null;
+  paintTheme();
+  resize.observe(canvas);
+  theme.observe(document.documentElement, { attributeFilter: ["class"] });
+  canvas.addEventListener("webglcontextlost", onLost);
+  canvas.addEventListener("webglcontextrestored", onRestored);
+
+  return {
+    setCount(count) {
+      let queued = 0;
+      drops.forEach((drop, index) => {
+        const target = index < count ? 1 : 0;
+        if (wanted[index] === target) return;
+        wanted[index] = target;
+        if (!animate) {
+          Object.assign(drop, spring(target));
+          return;
+        }
+        // Caen de una en una, de abajo hacia arriba.
+        const timer = window.setTimeout(() => {
+          releases.delete(timer);
+          drop.target = wanted[index] ?? target;
+          invalidate();
+        }, queued * STAGGER_MS);
+        releases.add(timer);
+        queued += 1;
+      });
+      invalidate();
+    },
+    setTilt(x, y) {
+      if (!animate) return;
+      tilt.x.target = x;
+      tilt.y.target = y;
+      invalidate();
+    },
+    destroy() {
+      cancelAnimationFrame(frame);
+      releases.forEach((timer) => clearTimeout(timer));
+      resize.disconnect();
+      theme.disconnect();
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
+    },
+  };
+}
