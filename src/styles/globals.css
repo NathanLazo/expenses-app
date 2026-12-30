@@ -36,11 +36,29 @@
   --text-heading--line-height: 1.5;
   --text-heading--font-weight: 600;
 
-  /* Easing de marca: el `ease` del documento. Las quint se reservan para el
-     feedback inmediato, donde 400ms se sentiría lento. */
+  /*
+   * Escala de producto: seis tamaños cargan toda la interfaz. `ui` es el texto
+   * de filas y controles, `title` el de los paneles, `figure` una cifra dentro
+   * de un panel y `hero` la única cifra protagonista de cada pantalla.
+   */
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
+  --text-title: 0.9375rem;
+  --text-title--line-height: 1.375rem;
+  --text-figure: 1.375rem;
+  --text-figure--line-height: 1.75rem;
+  --text-hero: clamp(2.5rem, 1.75rem + 2.4vw, 3.5rem);
+  --text-hero--line-height: 1.05;
+
+  /*
+   * Curvas. `brand` es el `ease` del documento y sólo acompaña revelados de
+   * superficie. `out` es la de todo lo que entra o responde, `in-out` la de lo
+   * que se mueve en pantalla y `drawer` la de las hojas. Nunca `ease-in`.
+   */
   --ease-brand: ease;
-  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out-quint: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @theme inline {
@@ -80,6 +98,11 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-label: var(--chart-label);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+  --color-track: var(--track);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -100,6 +123,9 @@
   --motion-fast: 400ms;
   --motion-base: 400ms;
   --motion-slow: 400ms;
+
+  /* Alto del encabezado de página, compartido con lo que se ancla debajo. */
+  --header-height: 3.25rem;
 
   /* #8e8ea0 exacto. Vive en anillos de foco, bordes activos y datos. */
   --brand: oklch(0.632 0.027 285);
@@ -136,6 +162,41 @@
   --chart-3: oklch(0.678 0.027 283);
   --chart-4: oklch(0.775 0.021 288);
   --chart-5: oklch(0.862 0.014 285);
+
+  /* Riel de barras y medidores: un paso más claro de la misma rampa. */
+  --track: oklch(0.932 0.007 285);
+
+  /*
+   * Contrato de color de las gráficas de bklit. Todo apunta a los tokens de
+   * arriba, así que claro y oscuro salen solos.
+   */
+  --chart-positive: var(--success);
+  --chart-negative: var(--destructive);
+  --chart-background: var(--card);
+  --chart-foreground: var(--foreground);
+  --chart-foreground-muted: var(--muted-foreground);
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--chart-3);
+  --chart-crosshair: var(--brand);
+  --chart-grid: var(--border);
+  --chart-brush-border: var(--border);
+  --chart-label: var(--muted-foreground);
+  --chart-indicator-color: var(--foreground);
+  --chart-indicator-secondary-color: var(--border);
+  --chart-marker-background: var(--secondary);
+  --chart-marker-border: var(--border);
+  --chart-marker-foreground: var(--foreground);
+  --chart-marker-badge-background: var(--foreground);
+  --chart-marker-badge-foreground: var(--background);
+  --chart-segment-background: color-mix(
+    in oklch,
+    var(--brand) 8%,
+    transparent
+  );
+  --chart-segment-line: color-mix(in oklch, var(--brand) 45%, transparent);
+  --chart-tooltip-background: var(--popover);
+  --chart-tooltip-foreground: var(--popover-foreground);
+  --chart-tooltip-muted: var(--muted-foreground);
 
   --sidebar: oklch(0.968 0.003 285);
   --sidebar-foreground: oklch(0.19 0.012 285);
@@ -176,6 +237,8 @@
   --chart-3: oklch(0.615 0.03 283);
   --chart-4: oklch(0.52 0.028 288);
   --chart-5: oklch(0.42 0.024 285);
+
+  --track: oklch(0.312 0.012 285);
 
   --sidebar: oklch(0.2 0.008 285);
   --sidebar-foreground: oklch(0.955 0.003 285);
@@ -258,8 +321,8 @@
       opacity: 1;
       translate: 0 0;
       transition:
-        opacity 220ms var(--ease-out-quint),
-        translate 220ms var(--ease-out-quint);
+        opacity 220ms var(--ease-out),
+        translate 220ms var(--ease-out);
 
       @starting-style {
         opacity: 0;
@@ -282,7 +345,7 @@
   }
 
   .chat-thinking-dot {
-    animation: chat-thinking-dot 1.3s var(--ease-in-out-quint) infinite;
+    animation: chat-thinking-dot 1.3s var(--ease-in-out) infinite;
   }
 
   @media (prefers-reduced-motion: reduce) {

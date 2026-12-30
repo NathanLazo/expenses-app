@@ -7,7 +7,8 @@ const compat = new FlatCompat({
 
 export default tseslint.config(
   {
-    ignores: [".next"],
+    // Las gráficas de bklit son código de terceros copiado tal cual.
+    ignores: [".next", "src/components/charts/bklit"],
   },
   ...compat.extends("next/core-web-vitals"),
   {
