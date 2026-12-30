@@ -9,26 +9,24 @@ import {
 } from "react";
 
 import { useAppSettings } from "~/hooks/use-app-settings";
-import {
-  formatPeriodLabel,
-  getCycleAnchor,
-  getCycleRangeForAnchor,
-} from "~/lib/format";
+import { useToday } from "~/hooks/use-today";
+import { type CivilDate, civilDate, civilParts } from "~/lib/civil-date";
+import { buildCycleSeries, type CycleWindow } from "~/lib/cycles";
 
-type PeriodContextValue = {
-  /** Mes/año en el que arranca el ciclo seleccionado. */
-  month: number;
-  year: number;
-  /** Rango que se manda a la API: [from, to). */
-  from: Date;
-  to: Date;
-  label: string;
-  totalDays: number;
+type Anchor = { month: number; year: number };
+
+type PeriodContextValue = CycleWindow & {
+  /** El ciclo anterior, contra el que se compara. */
+  previous: CycleWindow;
+  /** Hoy en la zona del espacio. */
+  today: CivilDate;
+  /** Días que faltan contando hoy. */
   daysLeft: number;
-  daysElapsed: number;
   isCurrentPeriod: boolean;
   /** True cuando el periodo seleccionado ya pasó y puede avanzar. */
   canGoForward: boolean;
+  /** Ancla del ciclo vigente: el último que se puede elegir. */
+  latest: Anchor;
   setPeriod: (month: number, year: number) => void;
   goToPrevious: () => void;
   goToNext: () => void;
@@ -38,66 +36,54 @@ type PeriodContextValue = {
 const PeriodContext = createContext<PeriodContextValue | null>(null);
 
 /**
- * Periodo compartido por el dashboard, gastos y reportes. No es un mes
- * calendario: es el ciclo que arranca en el día de corte configurado, así que
- * con corte el día 15 el periodo va del 15 al 14 del mes siguiente.
+ * Periodo compartido por todas las pantallas. No es un mes calendario: es el
+ * ciclo que arranca en el día de corte configurado, así que con corte el día 15
+ * va del 15 al 14 del mes siguiente. Los límites se calculan con la zona horaria
+ * del espacio, igual que en el servidor.
  *
- * El ancla se guarda como `null` mientras el usuario no navegue, para que al
- * cargar la configuración el periodo vigente se calcule con el corte real sin
- * sincronizar estado después del montaje.
+ * El ancla se guarda como `null` mientras nadie navegue, para que el periodo
+ * vigente siga al calendario sin sincronizar estado después del montaje.
  */
 export function PeriodProvider({ children }: { children: React.ReactNode }) {
-  const { cycleStartDay } = useAppSettings();
-  const [anchor, setAnchor] = useState<{ month: number; year: number } | null>(
-    null,
-  );
+  const { cycleStartDay, timeZone } = useAppSettings();
+  const today = useToday(timeZone);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
 
   const setPeriod = useCallback((month: number, year: number) => {
     setAnchor({ month, year });
   }, []);
 
   const value = useMemo<PeriodContextValue>(() => {
-    const now = new Date();
-    const currentAnchor = getCycleAnchor(cycleStartDay, now);
-    const active = anchor ?? currentAnchor;
-
-    const cycle = getCycleRangeForAnchor(
-      cycleStartDay,
-      active.month,
-      active.year,
-      now,
-    );
-
-    const isCurrentPeriod =
-      active.month === currentAnchor.month &&
-      active.year === currentAnchor.year;
-    const isAtOrAfterCurrent =
-      active.year > currentAnchor.year ||
-      (active.year === currentAnchor.year &&
-        active.month >= currentAnchor.month);
+    const options = { timeZone, today };
+    const [latest] = buildCycleSeries(cycleStartDay, { ...options, count: 1 });
+    const [previous, cycle] = buildCycleSeries(cycleStartDay, {
+      ...options,
+      count: 2,
+      anchor: anchor ?? undefined,
+    });
+    if (!latest || !previous || !cycle) {
+      throw new Error("No se pudo calcular el periodo");
+    }
 
     const shift = (delta: number) => {
-      const next = new Date(active.year, active.month + delta, 1);
-      setAnchor({ month: next.getMonth(), year: next.getFullYear() });
+      const next = civilParts(civilDate(cycle.year, cycle.month + delta, 1));
+      setAnchor({ month: next.month, year: next.year });
     };
 
     return {
-      month: active.month,
-      year: active.year,
-      from: cycle.start,
-      to: cycle.end,
-      label: formatPeriodLabel(cycleStartDay, cycle.start, cycle.end),
-      totalDays: cycle.totalDays,
-      daysLeft: cycle.daysLeft,
-      daysElapsed: cycle.daysElapsed,
-      isCurrentPeriod,
-      canGoForward: !isAtOrAfterCurrent,
+      ...cycle,
+      previous,
+      today,
+      daysLeft: cycle.totalDays - cycle.daysElapsed,
+      isCurrentPeriod: cycle.startsOn === latest.startsOn,
+      canGoForward: cycle.startsOn < latest.startsOn,
+      latest: { month: latest.month, year: latest.year },
       setPeriod,
       goToPrevious: () => shift(-1),
       goToNext: () => shift(1),
       goToCurrent: () => setAnchor(null),
     };
-  }, [anchor, cycleStartDay, setPeriod]);
+  }, [anchor, cycleStartDay, setPeriod, timeZone, today]);
 
   return (
     <PeriodContext.Provider value={value}>{children}</PeriodContext.Provider>

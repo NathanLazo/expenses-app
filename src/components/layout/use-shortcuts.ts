@@ -1,0 +1,66 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+import { useExpenseDialog } from "~/components/expenses/expense-dialog-provider";
+import { usePageAction } from "~/components/layout/page-actions";
+
+/** Marca el buscador de la página para que `/` lo enfoque. */
+export const PAGE_SEARCH_PROPS = { "data-page-search": "" } as const;
+
+const isTyping = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || target.matches("input, textarea, select"));
+
+const hasLayerOpen = () =>
+  document.querySelector(
+    ":is([role=dialog], [role=alertdialog], [role=menu], [role=listbox])[data-state=open]",
+  ) !== null;
+
+/** Atajos globales. Con una sola letra sólo funcionan si no se está escribiendo
+ *  ni hay algo abierto encima. */
+export function useShortcuts(handlers: {
+  toggleMenu: () => void;
+  openShortcuts: () => void;
+}) {
+  const action = usePageAction();
+  const { openCreate } = useExpenseDialog();
+  const latest = useRef({ ...handlers, create: openCreate });
+
+  useEffect(() => {
+    latest.current = { ...handlers, create: action?.onSelect ?? openCreate };
+  });
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const { toggleMenu, openShortcuts, create } = latest.current;
+
+      if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        toggleMenu();
+        return;
+      }
+
+      const hasModifier = event.metaKey || event.ctrlKey || event.altKey;
+      if (hasModifier || event.repeat) return;
+      if (isTyping(event.target) || hasLayerOpen()) return;
+
+      if (event.key === "?") {
+        event.preventDefault();
+        openShortcuts();
+      } else if (event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        create();
+      } else if (event.key === "/") {
+        event.preventDefault();
+        const field =
+          document.querySelector<HTMLInputElement>("[data-page-search]");
+        if (field) field.focus();
+        else toggleMenu();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+}

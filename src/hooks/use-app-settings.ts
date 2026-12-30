@@ -36,6 +36,7 @@ export function useAppSettings() {
     isLoading,
     currency,
     cycleStartDay,
+    timeZone: settings?.timeZone ?? null,
     monthlyBudget: settings?.monthlyBudget ?? null,
     formatAmount,
     formatCompactAmount,

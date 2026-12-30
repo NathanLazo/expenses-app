@@ -51,7 +51,11 @@ export async function signInWithEmail(
   }
 }
 
-export async function signOutAction() {
+export async function endSession() {
   await signOut({ redirect: false });
+}
+
+export async function signOutAction() {
+  await endSession();
   redirect("/login");
 }

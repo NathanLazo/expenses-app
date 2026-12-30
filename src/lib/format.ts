@@ -1,6 +1,13 @@
 import { format, isSameDay, isSameYear } from "date-fns";
 import { es } from "date-fns/locale";
 
+import {
+  addCivilDays,
+  type CivilDate,
+  civilDaysBetween,
+  civilToLocal,
+} from "~/lib/civil-date";
+
 export const CURRENCIES = [
   { value: "USD", label: "USD · Dólar estadounidense", locale: "en-US" },
   { value: "EUR", label: "EUR · Euro", locale: "es-ES" },
@@ -13,7 +20,7 @@ export type CurrencyCode = (typeof CURRENCIES)[number]["value"];
 
 export const DEFAULT_CURRENCY: CurrencyCode = "USD";
 
-function localeFor(currency: string) {
+export function localeFor(currency: string) {
   return CURRENCIES.find((c) => c.value === currency)?.locale ?? "es-MX";
 }
 
@@ -69,6 +76,41 @@ export function formatExpenseTitle(expense: {
 /** True cuando el gasto trae nota propia (y no el nombre de la categoría). */
 export function hasExpenseDescription(expense: { description: string | null }) {
   return Boolean(expense.description?.trim());
+}
+
+/** Con más de medio año de distancia, un día sin su año se presta a confusión. */
+const NEEDS_YEAR_AFTER_DAYS = 183;
+
+/** "Hoy", "Ayer", "lunes 28 de diciembre"; en corto, "lun 28 dic". */
+export function formatDayLabel(
+  day: CivilDate,
+  today: CivilDate,
+  { isShort = false } = {},
+) {
+  if (day === today) return "Hoy";
+  if (day === addCivilDays(today, -1)) return "Ayer";
+  if (day === addCivilDays(today, 1)) return "Mañana";
+
+  const isFar = Math.abs(civilDaysBetween(today, day)) > NEEDS_YEAR_AFTER_DAYS;
+  const pattern = isShort
+    ? isFar
+      ? "d MMM yyyy"
+      : "EEE d MMM"
+    : isFar
+      ? "d 'de' MMMM 'de' yyyy"
+      : "EEEE d 'de' MMMM";
+  return format(civilToLocal(day), pattern, { locale: es });
+}
+
+/** "14 de diciembre" */
+export const formatDayOfMonth = (day: CivilDate) =>
+  format(civilToLocal(day), "d 'de' MMMM", { locale: es });
+
+/** "15 de noviembre al 14 de diciembre", con `endsOn` ya fuera del rango. */
+export function formatLongRange(startsOn: CivilDate, endsOn: CivilDate) {
+  const day = (value: CivilDate) =>
+    format(civilToLocal(value), "d 'de' MMMM", { locale: es });
+  return `${day(startsOn)} al ${day(addCivilDays(endsOn, -1))}`;
 }
 
 export function formatPercent(value: number) {

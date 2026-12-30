@@ -83,18 +83,26 @@ export function isTimeZone(value: string) {
   }
 }
 
+const dayFormats = new Map<string, Intl.DateTimeFormat>();
+
 /** Qué día es en una zona horaria. Sin zona, la de la máquina que lo ejecuta. */
 export function civilToday(
   timeZone?: string | null,
   now = new Date(),
 ): CivilDate {
-  // `en-CA` escribe las fechas como YYYY-MM-DD.
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: timeZone && isTimeZone(timeZone) ? timeZone : undefined,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
+  const key = timeZone ?? "";
+  let format = dayFormats.get(key);
+  if (!format) {
+    // `en-CA` escribe las fechas como YYYY-MM-DD.
+    format = new Intl.DateTimeFormat("en-CA", {
+      timeZone: timeZone && isTimeZone(timeZone) ? timeZone : undefined,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    });
+    dayFormats.set(key, format);
+  }
+  return format.format(now);
 }
 
 const offsetFormats = new Map<string, Intl.DateTimeFormat>();

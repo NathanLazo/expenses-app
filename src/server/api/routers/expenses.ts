@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { accentVariants, words } from "~/lib/search-match";
 import { cleanText } from "~/lib/text";
 import { notFound, respond } from "~/server/api/contract";
 import { periodInput, resolvePeriod } from "~/server/api/period";
@@ -16,6 +17,9 @@ export const expenseInclude = {
   category: true,
   createdBy: { select: { id: true, name: true, image: true } },
 } as const;
+
+const SEARCH_RESULTS = 6;
+const MAX_SEARCH_WORDS = 5;
 
 const amountInput = z.number().finite().positive().max(1_000_000_000);
 
@@ -77,6 +81,41 @@ export const useExpenses = createTRPCRouter({
           });
         },
       ),
+    ),
+
+  /** Para la paleta ⌘K. Busca en todo el historial, no sólo en el periodo. */
+  search: ledgerProcedure
+    .input(z.object({ query: z.string().trim().min(2).max(80) }))
+    .query(({ input, ctx }) =>
+      respond({ ok: "Resultados", error: "No se pudo buscar" }, async () => {
+        const amount = Number(input.query.replace(/[$,\s]/g, ""));
+
+        // Todas las palabras, en cualquier orden y con o sin acentos.
+        const byWords = words(input.query)
+          .slice(0, MAX_SEARCH_WORDS)
+          .map((word) => ({
+            OR: accentVariants(word).flatMap((variant) => {
+              const contains = {
+                contains: variant,
+                mode: "insensitive",
+              } as const;
+              return [
+                { description: contains },
+                { category: { name: contains } },
+              ];
+            }),
+          }));
+
+        return ctx.db.expense.findMany({
+          where: {
+            workspaceId: ctx.viewer.workspaceId,
+            OR: [{ AND: byWords }, ...(amount > 0 ? [{ amount }] : [])],
+          },
+          include: expenseInclude,
+          orderBy: [{ date: "desc" }, { createdAt: "desc" }],
+          take: SEARCH_RESULTS,
+        });
+      }),
     ),
 
   update: writeProcedure

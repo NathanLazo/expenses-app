@@ -188,11 +188,7 @@
   --chart-marker-foreground: var(--foreground);
   --chart-marker-badge-background: var(--foreground);
   --chart-marker-badge-foreground: var(--background);
-  --chart-segment-background: color-mix(
-    in oklch,
-    var(--brand) 8%,
-    transparent
-  );
+  --chart-segment-background: color-mix(in oklch, var(--brand) 8%, transparent);
   --chart-segment-line: color-mix(in oklch, var(--brand) 45%, transparent);
   --chart-tooltip-background: var(--popover);
   --chart-tooltip-foreground: var(--popover-foreground);
@@ -251,6 +247,11 @@
 }
 
 @layer base {
+  html {
+    /* Lo que recibe el foco no debe quedar debajo del encabezado fijo. */
+    scroll-padding-top: calc(var(--header-height) + 1rem);
+    scroll-padding-bottom: 5rem;
+  }
   * {
     @apply border-border outline-ring/50;
   }
@@ -270,6 +271,46 @@
     background-color: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
+  }
+}
+
+@layer components {
+  /*
+   * Cromo que flota sobre el contenido: encabezado de página y barra inferior.
+   * Es el único vidrio de la interfaz.
+   */
+  .page-header,
+  .tab-bar {
+    background-color: color-mix(in oklch, var(--background) 80%, transparent);
+    backdrop-filter: blur(16px) saturate(1.5);
+  }
+
+  /* La línea aparece cuando hay contenido pasando por debajo. Va por CSS y no
+     con un listener de scroll; sin soporte, queda siempre visible. */
+  .page-header {
+    border-bottom: 1px solid var(--border);
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .page-header {
+      animation: page-header-edge linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 1.5rem;
+    }
+
+    @keyframes page-header-edge {
+      from {
+        border-color: transparent;
+      }
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .page-header,
+    .tab-bar {
+      background-color: var(--background);
+      backdrop-filter: none;
+    }
   }
 }
 

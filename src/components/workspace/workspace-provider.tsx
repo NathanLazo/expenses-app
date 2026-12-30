@@ -16,6 +16,8 @@ type WorkspaceContextValue = Omit<SessionSnapshot, "current"> & {
   /** Dueña y administradores: ajustes del espacio, miembros e invitaciones. */
   canManage: boolean;
   isOwner: boolean;
+  /** Hay más de una persona: vale la pena decir quién hizo qué. */
+  isShared: boolean;
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
@@ -53,6 +55,9 @@ export function WorkspaceProvider({
       canWrite: workspace.access.canWrite,
       canManage: workspace.role !== "MEMBER",
       isOwner: workspace.role === "OWNER",
+      isShared:
+        (session.workspaces.find(({ id }) => id === workspace.id)
+          ?.memberCount ?? 1) > 1,
     };
   }, [data, initialSession]);
 

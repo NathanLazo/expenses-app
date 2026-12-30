@@ -1,9 +1,10 @@
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { AppShell } from "~/components/layout/app-shell";
 import { WorkspaceProvider } from "~/components/workspace/workspace-provider";
 import { auth } from "~/server/auth";
-import { api } from "~/trpc/server";
+import { api, HydrateClient } from "~/trpc/server";
 
 /**
  * Puerta de la app: sin sesión no se entra y sin espacio no hay nada que
@@ -14,13 +15,27 @@ export default async function AppLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   if (!(await auth())) redirect("/login");
 
-  const { result, message } = await api.useWorkspaces.getSession();
+  // Los ajustes viajan con el HTML: de ellos salen la moneda y el periodo, y sin
+  // ellos la primera pintada mostraría otros.
+  const [{ result, message }, cookieStore] = await Promise.all([
+    api.useWorkspaces.getSession(),
+    cookies(),
+    api.useSettings.get.prefetch(),
+  ]);
   if (!result) throw new Error(message);
   if (!result.current) redirect("/onboarding");
 
   return (
-    <WorkspaceProvider initialSession={{ ...result, current: result.current }}>
-      <AppShell>{children}</AppShell>
-    </WorkspaceProvider>
+    <HydrateClient>
+      <WorkspaceProvider
+        initialSession={{ ...result, current: result.current }}
+      >
+        <AppShell
+          isSidebarOpen={cookieStore.get("sidebar_state")?.value !== "false"}
+        >
+          {children}
+        </AppShell>
+      </WorkspaceProvider>
+    </HydrateClient>
   );
 }

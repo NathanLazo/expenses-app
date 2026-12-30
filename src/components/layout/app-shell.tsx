@@ -1,44 +1,65 @@
 "use client";
 
-import { AppHeader } from "~/components/layout/app-header";
-import { AppSidebar } from "~/components/layout/app-sidebar";
-import { MobileNav } from "~/components/layout/mobile-nav";
 import { ExpenseDialogProvider } from "~/components/expenses/expense-dialog-provider";
+import { AppSidebar } from "~/components/layout/app-sidebar";
+import { CommandMenuProvider } from "~/components/layout/command-menu";
+import { MobileBar } from "~/components/layout/mobile-bar";
+import { PageActionProvider } from "~/components/layout/page-actions";
 import { PeriodProvider } from "~/components/providers/period-provider";
 import { SidebarInset, SidebarProvider } from "~/components/ui/sidebar";
 
 /**
- * Layout único de la aplicación: sidebar en escritorio (sheet en móvil),
- * header pegajoso con el título de la ruta activa y barra inferior móvil.
- * Todas las páginas se montan dentro de este shell.
+ * Marco de la app: menú lateral en escritorio, barra inferior en el teléfono.
+ * Cada página pone su encabezado con `<Page>`.
  */
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  isSidebarOpen,
+  children,
+}: {
+  isSidebarOpen: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <PeriodProvider>
-      <ExpenseDialogProvider>
-        <SidebarProvider>
-          {/* Primer elemento enfocable: salta el sidebar y el header, que se
-              repiten en todas las rutas. */}
-          <a
-            href="#contenido"
-            className="bg-background focus:ring-ring fixed -top-20 left-3 z-50 rounded-md border px-3 py-2 text-sm font-medium shadow-md transition-[top] duration-150 focus:top-3 focus:ring-[3px] focus:outline-none motion-reduce:transition-none"
-          >
-            Saltar al contenido
-          </a>
-          <AppSidebar />
-          <SidebarInset className="min-w-0">
-            <AppHeader />
-            <main
-              id="contenido"
-              tabIndex={-1}
-              className="flex-1 px-4 pt-4 pb-24 outline-none md:px-6 md:pb-8"
+      <PageActionProvider>
+        <ExpenseDialogProvider>
+          <CommandMenuProvider>
+            <SidebarProvider
+              defaultOpen={isSidebarOpen}
+              style={{ "--sidebar-width": "15.5rem" } as React.CSSProperties}
             >
-              <div className="mx-auto w-full max-w-6xl">{children}</div>
-            </main>
-            <MobileNav />
-          </SidebarInset>
-        </SidebarProvider>
-      </ExpenseDialogProvider>
+              {/* Primer elemento enfocable: salta el menú, que se repite en
+                  todas las rutas. */}
+              <a
+                href="#contenido"
+                className="bg-background focus:ring-ring text-ui fixed top-3 left-3 z-50 -translate-y-20 rounded-md border px-3 py-2 font-medium focus:translate-y-0 focus:ring-[3px] focus:outline-none"
+              >
+                Saltar al contenido
+              </a>
+              <AppSidebar />
+              <SidebarInset className="min-w-0">
+                <InsetFrame />
+                {children}
+                <MobileBar />
+              </SidebarInset>
+            </SidebarProvider>
+          </CommandMenuProvider>
+        </ExpenseDialogProvider>
+      </PageActionProvider>
     </PeriodProvider>
+  );
+}
+
+/**
+ * Marco redondeado del contenido. La página se desplaza con la ventana, así que
+ * el navegador recuerda la posición al volver y el teclado funciona sin enfocar
+ * nada; esta capa fija sólo dibuja el borde y tapa lo que asoma por fuera.
+ */
+function InsetFrame() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none sticky top-2 z-20 -mb-[calc(100svh-1rem)] hidden h-[calc(100svh-1rem)] shrink-0 rounded-xl border shadow-[0_0_0_1rem_var(--sidebar)] md:block"
+    />
   );
 }

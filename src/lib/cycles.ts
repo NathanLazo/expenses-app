@@ -34,6 +34,8 @@ type CycleOptions = {
   /** Zona del espacio de trabajo. Sin ella, la de la máquina. */
   timeZone: string | null;
   now?: Date;
+  /** Hoy, si quien llama ya lo sabe. */
+  today?: CivilDate;
 };
 
 /** Mes en el que arrancó el ciclo que contiene ese día. Antes del corte, el
@@ -55,13 +57,13 @@ export function buildCycleSeries(
     anchor,
     timeZone,
     now = new Date(),
+    today = civilToday(timeZone, now),
   }: CycleOptions & {
     count: number;
     anchor?: { month: number; year: number };
   },
 ): CycleWindow[] {
   const startDay = normalizeCycleStartDay(cycleStartDay);
-  const today = civilToday(timeZone, now);
   const { month, year } = anchor ?? anchorOf(today, startDay);
 
   return Array.from({ length: count }, (_, index) => {
