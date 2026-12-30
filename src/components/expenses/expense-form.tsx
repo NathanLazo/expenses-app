@@ -1,19 +1,20 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CalendarIcon } from "lucide-react";
-import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { CategoryIcon } from "~/components/common/category-icon";
 import {
   ReceiptField,
   useDiscardReceipt,
 } from "~/components/expenses/receipt-field";
 import { ReceiptViewer } from "~/components/expenses/receipt-viewer";
+import { CategoryPicker } from "~/components/forms/category-picker";
+import { DateField } from "~/components/forms/date-field";
+import { MoneyInput } from "~/components/forms/money-input";
 import { Button } from "~/components/ui/button";
-import { Calendar } from "~/components/ui/calendar";
 import {
   Form,
   FormControl,
@@ -24,45 +25,37 @@ import {
   FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "~/components/ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select";
-import { Textarea } from "~/components/ui/textarea";
+import { ModalBody, ModalFooter } from "~/components/ui/responsive-modal";
 import { useAppSettings } from "~/hooks/use-app-settings";
+import { useToday } from "~/hooks/use-today";
+import { amountField, amountToText, parseAmount } from "~/lib/amount";
 import type { CategoryWithStats } from "~/lib/api-types";
-import { formatLongDate } from "~/lib/format";
+import { type CivilDate, civilMoment, civilToday } from "~/lib/civil-date";
 import { ivaIncludedIn } from "~/lib/income";
-import { cn } from "~/lib/utils";
-import { es } from "date-fns/locale";
 
-const expenseFormSchema = z.object({
-  amount: z
-    .string()
-    .min(1, "Ingresa un monto")
-    .refine((value) => Number.parseFloat(value) > 0, {
-      message: "El monto debe ser mayor a 0",
-    }),
-  iva: z
-    .string()
-    .refine((value) => value === "" || Number.parseFloat(value) >= 0, {
-      message: "No puede ser negativo",
-    }),
-  description: z.string().trim().max(120, "Máximo 120 caracteres"),
-  categoryId: z.string().min(1, "Selecciona una categoría"),
-  date: z.date(),
-  image: z.string().url().nullable(),
-});
+const expenseFormSchema = (currency: string) =>
+  z
+    .object({
+      amount: amountField(currency, { isRequired: true }),
+      iva: amountField(currency),
+      description: z.string().trim().max(120, "Máximo 120 caracteres"),
+      categoryId: z.string().min(1, "Elige una categoría"),
+      on: z.string(),
+      image: z.string().url().nullable(),
+    })
+    .superRefine((values, ctx) => {
+      const iva = parseAmount(values.iva, currency);
+      const amount = parseAmount(values.amount, currency);
+      if (iva !== null && amount !== null && iva > amount) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["iva"],
+          message: "El IVA va incluido en el monto: no puede ser mayor",
+        });
+      }
+    });
 
-export type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
+type ExpenseFormValues = z.infer<ReturnType<typeof expenseFormSchema>>;
 
 export type ExpenseSubmitValues = {
   amount: number;
@@ -73,38 +66,51 @@ export type ExpenseSubmitValues = {
   image: string | null;
 };
 
+/** Lo que ya se sabe de un gasto nuevo al abrir el formulario. */
+export type ExpenseDraft = {
+  amount?: number;
+  description?: string | null;
+  categoryId?: string;
+  on?: CivilDate;
+};
+
 type ExpenseFormProps = {
   categories: CategoryWithStats[];
-  defaultValues?: Partial<ExpenseFormValues>;
+  /** El gasto que se edita; sin él, es uno nuevo. */
+  expense?: ExpenseSubmitValues;
+  draft?: ExpenseDraft;
   onSubmit: (values: ExpenseSubmitValues) => void;
   onCancel: () => void;
+  onDelete?: () => void;
   isPending?: boolean;
-  submitLabel?: string;
 };
 
 export function ExpenseForm({
   categories,
-  defaultValues,
+  expense,
+  draft,
   onSubmit,
   onCancel,
+  onDelete,
   isPending,
-  submitLabel = "Guardar gasto",
 }: ExpenseFormProps) {
-  const { formatAmount } = useAppSettings();
+  const { currency, timeZone } = useAppSettings();
+  const today = useToday(timeZone);
 
   const [isUploading, setIsUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [hasIva, setHasIva] = useState((expense?.iva ?? null) !== null);
 
+  const schema = useMemo(() => expenseFormSchema(currency), [currency]);
   const form = useForm<ExpenseFormValues>({
-    resolver: zodResolver(expenseFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
-      amount: "",
-      iva: "",
-      description: "",
-      categoryId: "",
-      date: new Date(),
-      image: null,
-      ...defaultValues,
+      amount: amountToText(expense?.amount ?? draft?.amount, currency),
+      iva: amountToText(expense?.iva, currency),
+      description: expense?.description ?? draft?.description ?? "",
+      categoryId: expense?.categoryId ?? draft?.categoryId ?? "",
+      on: expense ? civilToday(timeZone, expense.date) : (draft?.on ?? today),
+      image: expense?.image ?? null,
     },
   });
 
@@ -116,48 +122,39 @@ export function ExpenseForm({
    */
   const handleCancel = () => {
     const current = form.getValues("image");
-    if (current && current !== defaultValues?.image) {
-      discardReceipt(current);
-    }
+    if (current && current !== expense?.image) discardReceipt(current);
     onCancel();
   };
 
-  const selectedCategoryId = form.watch("categoryId");
-  const selectedCategory = categories.find(
-    (category) => category.id === selectedCategoryId,
-  );
+  const amount = parseAmount(form.watch("amount"), currency) ?? 0;
 
   const handleSubmit = form.handleSubmit((values) =>
     onSubmit({
-      amount: Number.parseFloat(values.amount),
-      iva: values.iva.trim() === "" ? null : Number.parseFloat(values.iva),
+      amount: parseAmount(values.amount, currency) ?? 0,
+      iva: parseAmount(values.iva, currency),
       description: values.description.trim() || null,
       categoryId: values.categoryId,
-      date: values.date,
+      date: civilMoment(values.on, timeZone, expense?.date),
       image: values.image,
     }),
   );
 
   return (
     <Form {...form}>
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={handleSubmit} noValidate>
+        <ModalBody>
           <FormField
             control={form.control}
             name="amount"
-            render={({ field }) => (
+            render={({ field: { onChange, ...field } }) => (
               <FormItem>
                 <FormLabel>Monto</FormLabel>
                 <FormControl>
-                  <Input
+                  <MoneyInput
                     {...field}
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    autoFocus
-                    className="text-lg font-medium tabular-nums"
+                    isHero
+                    autoFocus={!expense}
+                    onValueChange={onChange}
                   />
                 </FormControl>
                 <FormMessage />
@@ -170,207 +167,164 @@ export function ExpenseForm({
             name="categoryId"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Categoría</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Selecciona una categoría" />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {categories.map((category) => (
-                      <SelectItem key={category.id} value={category.id}>
-                        <span className="flex items-center gap-2">
-                          <span>{category.icon}</span>
-                          <span>{category.name}</span>
-                        </span>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <FormLabel id="gasto-categoria" htmlFor={undefined}>
+                  Categoría
+                </FormLabel>
+                <FormControl>
+                  <CategoryPicker
+                    aria-labelledby="gasto-categoria"
+                    categories={categories}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                  />
+                </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
-        </div>
 
-        <FormField
-          control={form.control}
-          name="iva"
-          render={({ field }) => {
-            const total = Number.parseFloat(form.watch("amount"));
-            const hasTotal = Number.isFinite(total) && total > 0;
-
-            return (
+          <FormField
+            control={form.control}
+            name="description"
+            render={({ field }) => (
               <FormItem>
-                <div className="flex items-center justify-between gap-2">
-                  <FormLabel>IVA acreditable</FormLabel>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="h-auto px-2 py-1 text-xs"
-                    disabled={!hasTotal}
-                    aria-label="Calcular el IVA contenido en el monto pagado"
-                    onClick={() => field.onChange(String(ivaIncludedIn(total)))}
-                  >
-                    Sacar del total
-                  </Button>
-                </div>
+                <FormLabel>Descripción</FormLabel>
                 <FormControl>
                   <Input
                     {...field}
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    className="tabular-nums"
+                    placeholder="Súper de la semana"
+                    autoComplete="off"
                   />
                 </FormControl>
                 <FormDescription>
-                  Opcional, sólo si el gasto está facturado. Va incluido en el
-                  monto, no se suma. Sirve para estimar cuánto apartar de IVA.
+                  Opcional. Sin ella verás el nombre de la categoría.
                 </FormDescription>
                 <FormMessage />
               </FormItem>
-            );
-          }}
-        />
+            )}
+          />
 
-        <FormField
-          control={form.control}
-          name="description"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Descripción</FormLabel>
-              <FormControl>
-                <Textarea
-                  {...field}
-                  rows={3}
-                  placeholder="Ej: Súper de la semana"
-                  className="resize-none"
-                />
-              </FormControl>
-              <FormDescription>
-                Opcional. Si la dejas vacía verás el nombre de la categoría.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="date"
-          render={({ field }) => (
-            <FormItem className="flex flex-col">
-              <FormLabel>Fecha</FormLabel>
-              <div className="flex flex-wrap items-center gap-2">
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <FormControl>
-                      <Button
-                        variant="outline"
-                        className={cn(
-                          "flex-1 justify-start text-left font-normal",
-                          !field.value && "text-muted-foreground",
-                        )}
-                      >
-                        <CalendarIcon className="mr-2 size-4" />
-                        {field.value
-                          ? formatLongDate(field.value)
-                          : "Selecciona una fecha"}
-                      </Button>
-                    </FormControl>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={field.value}
-                      onSelect={(date) => date && field.onChange(date)}
-                      disabled={(date) => date > new Date()}
-                      locale={es}
-                      initialFocus
+          <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
+            <FormField
+              control={form.control}
+              name="on"
+              render={({ field }) => (
+                <FormItem className="min-w-0">
+                  <FormLabel>Fecha</FormLabel>
+                  <FormControl>
+                    <DateField
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      max={today}
                     />
-                  </PopoverContent>
-                </Popover>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => field.onChange(new Date())}
-                >
-                  Hoy
-                </Button>
-              </div>
-              <FormDescription>
-                No puedes registrar gastos con fecha futura.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="image"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Ticket</FormLabel>
-              <FormControl>
-                <ReceiptField
-                  value={field.value}
-                  onChange={field.onChange}
-                  onUploadingChange={setIsUploading}
-                  onPreview={setPreviewUrl}
-                  disabled={isPending}
-                />
-              </FormControl>
-              <FormDescription>
-                Opcional. Toma la foto del comprobante para tenerlo a la mano.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {selectedCategory ? (
-          <div className="bg-muted/50 flex items-center gap-3 rounded-lg border p-3">
-            <CategoryIcon
-              icon={selectedCategory.icon}
-              color={selectedCategory.color}
-              size="sm"
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
             />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">
-                {selectedCategory.name}
-              </p>
-              <p className="text-muted-foreground text-xs">
-                {selectedCategory.budget
-                  ? `Presupuesto mensual: ${formatAmount(selectedCategory.budget)}`
-                  : "Sin presupuesto asignado"}
-              </p>
-            </div>
-          </div>
-        ) : null}
 
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <FormField
+              control={form.control}
+              name="image"
+              render={({ field }) => (
+                <FormItem className="min-w-0">
+                  <FormLabel htmlFor={undefined}>Ticket</FormLabel>
+                  <ReceiptField
+                    value={field.value}
+                    onChange={field.onChange}
+                    onUploadingChange={setIsUploading}
+                    onPreview={setPreviewUrl}
+                    disabled={isPending}
+                  />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+
+          {hasIva ? (
+            <FormField
+              control={form.control}
+              name="iva"
+              render={({ field: { onChange, ...field } }) => (
+                <FormItem>
+                  <FormLabel>IVA acreditable</FormLabel>
+                  <FormControl>
+                    <MoneyInput
+                      {...field}
+                      autoFocus={!expense}
+                      onValueChange={onChange}
+                      action={
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="h-7 shrink-0 px-2 text-xs"
+                          disabled={amount === 0}
+                          aria-label="Calcular el IVA contenido en el monto pagado"
+                          onClick={() =>
+                            onChange(
+                              amountToText(ivaIncludedIn(amount), currency),
+                            )
+                          }
+                        >
+                          Calcular 16%
+                        </Button>
+                      }
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    Sólo si está facturado. Va incluido en el monto y sirve para
+                    estimar cuánto apartar.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground -mt-2 -ml-2.5 font-normal"
+              onClick={() => setHasIva(true)}
+            >
+              <Plus />
+              Agregar IVA
+            </Button>
+          )}
+        </ModalBody>
+
+        <ModalFooter>
+          {onDelete ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-destructive hover:text-destructive hover:bg-destructive/10 mr-auto -ml-2 px-2"
+              disabled={isPending}
+              onClick={onDelete}
+            >
+              <Trash2 />
+              Eliminar
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="outline"
+            className="max-md:hidden"
             onClick={handleCancel}
             disabled={isPending}
           >
             Cancelar
           </Button>
-          <Button type="submit" disabled={Boolean(isPending) || isUploading}>
-            {isPending
-              ? "Guardando…"
-              : isUploading
-                ? "Subiendo ticket…"
-                : submitLabel}
+          <Button
+            type="submit"
+            className="max-md:h-11 max-md:flex-1"
+            disabled={Boolean(isPending) || isUploading}
+          >
+            {expense ? "Guardar cambios" : "Registrar gasto"}
           </Button>
-        </div>
+        </ModalFooter>
       </form>
 
       <ReceiptViewer url={previewUrl} onClose={() => setPreviewUrl(null)} />

@@ -28,10 +28,10 @@ type ResponsiveModalProps = {
 };
 
 /**
- * Un solo contenedor para todos los formularios y ediciones de la app:
- * se comporta como Dialog centrado en escritorio y como Sheet inferior
- * (más cómodo para el pulgar) en móvil. El contenido es idéntico en ambos,
- * así que cada formulario se escribe una sola vez.
+ * Un solo contenedor para todos los formularios de la app: Dialog centrado en
+ * escritorio y hoja inferior en el teléfono, más cómoda para el pulgar. El
+ * contenido va en `ModalBody` y las acciones en `ModalFooter`, que no se va al
+ * hacer scroll.
  */
 export function ResponsiveModal({
   open,
@@ -42,21 +42,34 @@ export function ResponsiveModal({
   className,
 }: ResponsiveModalProps) {
   const isMobile = useIsMobile();
+  // Sin descripción, Radix pide decir de forma explícita que no la hay.
+  const a11y = description ? {} : { "aria-describedby": undefined };
 
   if (isMobile) {
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="bottom"
-          className="max-h-[92svh] gap-0 rounded-t-xl p-0"
+          className="max-h-[92svh] gap-0"
+          // Enfocar un campo abre el teclado: sólo lo hace quien lo pide con
+          // `autoFocus`.
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            (event.currentTarget as HTMLElement).focus();
+          }}
+          {...a11y}
         >
-          <SheetHeader className="border-b px-4 py-4 text-left">
-            <SheetTitle>{title}</SheetTitle>
+          <SheetHeader className="gap-0.5 border-b px-4 pb-3 text-left">
+            <SheetTitle className="text-title font-medium">{title}</SheetTitle>
             {description ? (
-              <SheetDescription>{description}</SheetDescription>
+              <SheetDescription className="text-ui">
+                {description}
+              </SheetDescription>
             ) : null}
           </SheetHeader>
-          <div className="overflow-y-auto px-4 pt-4 pb-6">{children}</div>
+          <div className="min-h-0 overflow-y-auto overscroll-contain">
+            {children}
+          </div>
         </SheetContent>
       </Sheet>
     );
@@ -65,16 +78,48 @@ export function ResponsiveModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className={cn("max-h-[90svh] overflow-y-auto sm:max-w-lg", className)}
+        className={cn(
+          "flex max-h-[90svh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg",
+          className,
+        )}
+        {...a11y}
       >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+        <DialogHeader className="shrink-0 gap-0.5 border-b px-6 py-3.5 pr-12">
+          <DialogTitle className="text-title font-medium">{title}</DialogTitle>
           {description ? (
-            <DialogDescription>{description}</DialogDescription>
+            <DialogDescription className="text-ui">
+              {description}
+            </DialogDescription>
           ) : null}
         </DialogHeader>
-        {children}
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          {children}
+        </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function ModalBody({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
+  return (
+    <div className={cn("space-y-6 px-4 py-5 md:px-6", className)} {...props} />
+  );
+}
+
+export function ModalFooter({
+  className,
+  ...props
+}: React.ComponentProps<"div">) {
+  return (
+    <div
+      className={cn(
+        "bg-background sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6",
+        className,
+      )}
+      {...props}
+    />
   );
 }

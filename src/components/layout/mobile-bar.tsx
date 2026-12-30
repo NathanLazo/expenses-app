@@ -75,7 +75,7 @@ export function MobileBar() {
         {TAB_ITEMS.start.map(tab)}
         <button
           type="button"
-          onClick={action?.onSelect ?? openCreate}
+          onClick={() => (action ? action.onSelect() : openCreate())}
           aria-label={action?.label ?? "Nuevo gasto"}
           className="bg-primary text-primary-foreground focus-visible:ring-ring/50 relative mx-auto flex h-10 w-12 items-center justify-center rounded-md transition-transform duration-150 ease-out outline-none after:absolute after:-inset-2 focus-visible:ring-[3px] active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100"
         >

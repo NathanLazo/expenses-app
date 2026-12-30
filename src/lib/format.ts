@@ -132,6 +132,12 @@ export const MONTH_NAMES = [
   "Diciembre",
 ] as const;
 
+/** "en diciembre" o, si el corte no es el día 1, "en el periodo". */
+export const inPeriod = (month: number, cycleStartDay: number) =>
+  cycleStartDay === 1
+    ? `en ${(MONTH_NAMES[month] ?? "").toLowerCase()}`
+    : "en el periodo";
+
 export function formatMonthLabel(month: number, year: number) {
   const name = MONTH_NAMES[month] ?? "";
   return year === new Date().getFullYear() ? name : `${name} ${year}`;

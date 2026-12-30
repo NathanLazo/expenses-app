@@ -146,3 +146,18 @@ export function civilDayStart(value: CivilDate, timeZone?: string | null) {
   const guess = midnight - zoneOffset(timeZone, midnight);
   return new Date(midnight - zoneOffset(timeZone, guess));
 }
+
+/**
+ * Fecha y hora con la que se guarda un movimiento de ese día. Si es de hoy, la
+ * hora actual, para que la lista conserve el orden en que se registró; si no, el
+ * mediodía. Al editar sin cambiar el día se respeta la hora original.
+ */
+export function civilMoment(
+  day: CivilDate,
+  timeZone: string | null,
+  original?: Date,
+) {
+  if (original && civilToday(timeZone, original) === day) return original;
+  if (civilToday(timeZone) === day) return new Date();
+  return new Date(civilDayStart(day, timeZone).getTime() + 12 * 3_600_000);
+}

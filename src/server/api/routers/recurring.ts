@@ -16,6 +16,7 @@ import {
   createRecurring,
   deleteRecurring,
   listRecurring,
+  listUpcomingCharges,
   removeReminder,
   setRecurringStatus,
   setReminder,
@@ -47,6 +48,19 @@ export const useRecurring = createTRPCRouter({
       () => listRecurring(ctx.db, ctx.viewer),
     ),
   ),
+
+  /** Los cobros que todavía no llegan, hasta el fin del periodo. */
+  getPending: ledgerProcedure
+    .input(z.object({ to: z.date() }))
+    .query(({ input, ctx }) =>
+      respond(
+        {
+          ok: "Cobros pendientes",
+          error: "No se pudieron leer los cobros pendientes",
+        },
+        () => listUpcomingCharges(ctx.db, ctx.viewer, input.to),
+      ),
+    ),
 
   create: writeProcedure
     .input(z.object({ ...recurringInput, firstOn: civilDateInput }))

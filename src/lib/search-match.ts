@@ -7,6 +7,13 @@ export const fold = (text: string) =>
 
 export const words = (text: string) => fold(text).split(/\s+/).filter(Boolean);
 
+/** Si el texto tiene todas las palabras, en cualquier orden y sin importar
+ *  acentos. */
+export function includesWords(text: string, search: string) {
+  const content = fold(text);
+  return words(search).every((word) => content.includes(word));
+}
+
 const ACCENTED: Record<string, string> = {
   a: "á",
   e: "é",

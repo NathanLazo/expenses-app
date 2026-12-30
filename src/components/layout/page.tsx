@@ -74,7 +74,7 @@ export function Page({
             <Button
               size="sm"
               className="hidden md:inline-flex"
-              onClick={action.onSelect}
+              onClick={() => action.onSelect()}
             >
               <Plus />
               {action.label}

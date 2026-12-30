@@ -1,5 +1,7 @@
 import { TRPCClientError } from "@trpc/client";
+import { toast } from "sonner";
 
+import { isOkResult } from "~/lib/api-types";
 import type { AppRouter } from "~/server/api/root";
 
 const codeOf = (error: unknown) =>
@@ -29,4 +31,34 @@ export function errorMessage(error: unknown, fallback: string) {
     error instanceof Error
     ? error.message
     : fallback;
+}
+
+/**
+ * Avisos de una mutación. Los routers devuelven `status` en vez de lanzar, así
+ * que un "éxito" de React Query todavía puede ser un error.
+ */
+export function withToasts<
+  T extends { status: number; message: string; result: unknown },
+>({
+  success,
+  error,
+  onDone,
+}: {
+  success?: string;
+  error: string;
+  onDone?: (result: NonNullable<T["result"]>) => void;
+}) {
+  return {
+    onSuccess: (data: T) => {
+      if (!isOkResult(data)) {
+        toast.error(data.message || error);
+        return;
+      }
+      if (success) toast.success(success);
+      onDone?.(data.result as NonNullable<T["result"]>);
+    },
+    onError: (cause: unknown) => {
+      toast.error(errorMessage(cause, error));
+    },
+  };
 }

@@ -14,7 +14,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { createHref } from "~/hooks/use-create-param";
-import { formatDayOfMonth, MONTH_NAMES } from "~/lib/format";
+import { formatDayOfMonth, inPeriod, MONTH_NAMES } from "~/lib/format";
 import { buildSpendPace } from "~/lib/spend-pace";
 import type { RouterOutputs } from "~/trpc/react";
 
@@ -82,9 +82,7 @@ export function SpendPanel({
   const isScrubbing = activeIndex !== null && day !== undefined;
 
   const title = !isScrubbing
-    ? isMonth
-      ? `Gastado en ${name}`
-      : "Gastado en el periodo"
+    ? `Gastado ${inPeriod(period.month, cycleStartDay)}`
     : `${isAhead ? "Previsto" : "Gastado"} al ${formatDayOfMonth(day.on)}`;
 
   const highest = Math.max(

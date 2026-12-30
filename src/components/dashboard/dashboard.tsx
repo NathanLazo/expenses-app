@@ -10,11 +10,11 @@ import { ErrorState } from "~/components/common/error-state";
 import { InfoHint } from "~/components/common/info-hint";
 import { Panel } from "~/components/common/panel";
 import { SpendPanel } from "~/components/dashboard/spend-panel";
-import { UpcomingCharges } from "~/components/dashboard/upcoming-charges";
 import { useExpenseDialog } from "~/components/expenses/expense-dialog-provider";
 import { ExpenseRow, RowsSkeleton } from "~/components/expenses/expense-list";
 import { Page } from "~/components/layout/page";
 import { usePeriod } from "~/components/providers/period-provider";
+import { PendingCharges } from "~/components/subscriptions/pending-charges";
 import { Button } from "~/components/ui/button";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
@@ -92,7 +92,7 @@ function DashboardView({
     <Page
       title="Inicio"
       hasPeriod
-      action={{ label: "Nuevo gasto", onSelect: openCreate }}
+      action={{ label: "Nuevo gasto", onSelect: () => openCreate() }}
     >
       {hasFailed && onRetry ? (
         <div className="surface">
@@ -197,7 +197,7 @@ function DashboardView({
                 {!overview ? (
                   <RowsSkeleton rows={TOP_CATEGORIES} />
                 ) : nextCharges.length > 0 ? (
-                  <UpcomingCharges charges={nextCharges} today={period.today} />
+                  <PendingCharges charges={nextCharges} today={period.today} />
                 ) : (
                   <EmptyState
                     icon={Repeat2}
@@ -241,7 +241,11 @@ function DashboardView({
                 description="Registra el primero a mano o mándale la foto de un ticket al chat."
                 action={
                   canWrite ? (
-                    <Button size="sm" variant="outline" onClick={openCreate}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openCreate()}
+                    >
                       <Plus />
                       Registrar gasto
                     </Button>

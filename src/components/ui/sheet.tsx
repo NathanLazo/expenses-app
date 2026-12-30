@@ -4,6 +4,7 @@ import * as React from "react"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
+import { useSheetDrag } from "~/hooks/use-sheet-drag"
 import { cn } from "~/lib/utils"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
@@ -52,13 +53,19 @@ function SheetContent({
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
   side?: "top" | "right" | "bottom" | "left"
 }) {
+  const closeButton = React.useRef<HTMLButtonElement>(null)
+  const { content, overlay, handlers } = useSheetDrag(() =>
+    closeButton.current?.click()
+  )
+
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay ref={overlay} />
       <SheetPrimitive.Content
+        ref={content}
         data-slot="sheet-content"
         className={cn(
-          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 shadow-lg ease-drawer data-[state=closed]:duration-250 data-[state=open]:duration-400",
+          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 shadow-lg ease-drawer outline-none data-[state=closed]:duration-250 data-[state=open]:duration-400",
           side === "right" &&
             "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm",
           side === "left" &&
@@ -66,13 +73,26 @@ function SheetContent({
           side === "top" &&
             "data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top inset-x-0 top-0 h-auto border-b",
           side === "bottom" &&
-            "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto border-t",
+            "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto rounded-t-xl border-t *:data-[slot=sheet-header]:touch-none *:data-[slot=sheet-header]:pt-6 *:data-[slot=sheet-header]:select-none",
           className
         )}
+        {...(side === "bottom" ? handlers : null)}
         {...props}
       >
+        {side === "bottom" ? (
+          <span
+            aria-hidden
+            className="bg-muted-foreground/30 pointer-events-none absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full"
+          />
+        ) : null}
         {children}
-        <SheetPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none">
+        <SheetPrimitive.Close
+          ref={closeButton}
+          className={cn(
+            "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 absolute top-4.75 right-4 rounded-sm transition-colors duration-150 outline-none after:absolute after:-inset-3 focus-visible:ring-[3px] disabled:pointer-events-none",
+            side === "bottom" && "top-6.75"
+          )}
+        >
           <XIcon className="size-4" />
           <span className="sr-only">Cerrar</span>
         </SheetPrimitive.Close>

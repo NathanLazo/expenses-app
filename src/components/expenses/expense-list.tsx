@@ -1,7 +1,8 @@
 "use client";
 
-import { MoreVertical, Pencil, Repeat2, Trash2 } from "lucide-react";
+import { Copy, MoreVertical, Pencil, Repeat2, Trash2 } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
 
 import { CategoryIcon } from "~/components/common/category-icon";
@@ -14,6 +15,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { Skeleton } from "~/components/ui/skeleton";
@@ -24,6 +26,7 @@ import {
 } from "~/components/ui/tooltip";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
+import { createHref } from "~/hooks/use-create-param";
 import type { ExpenseWithCategory } from "~/lib/api-types";
 import { civilToday } from "~/lib/civil-date";
 import {
@@ -32,6 +35,7 @@ import {
   hasExpenseDescription,
 } from "~/lib/format";
 import { groupByDay } from "~/lib/group-by-day";
+import { cn } from "~/lib/utils";
 
 type ExpenseRowProps = {
   expense: ExpenseWithCategory;
@@ -45,17 +49,14 @@ export function ExpenseRow({ expense, showDate }: ExpenseRowProps) {
   const { formatAmount, timeZone } = useAppSettings();
   const { today } = usePeriod();
   const { canWrite, isShared } = useWorkspace();
-  const { openEdit, requestDelete } = useExpenseDialog();
+  const { openCreate, openEdit, requestDelete } = useExpenseDialog();
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
 
   const title = formatExpenseTitle(expense);
+  const day = civilToday(timeZone, expense.date);
   const details = [
     hasExpenseDescription(expense) ? expense.category.name : null,
-    showDate
-      ? formatDayLabel(civilToday(timeZone, expense.date), today, {
-          isShort: true,
-        })
-      : null,
+    showDate ? formatDayLabel(day, today, { isShort: true }) : null,
   ].filter(Boolean);
 
   return (
@@ -154,6 +155,39 @@ export function ExpenseRow({ expense, showDate }: ExpenseRowProps) {
               Editar
             </DropdownMenuItem>
             <DropdownMenuItem
+              onSelect={() =>
+                openCreate({
+                  amount: expense.amount,
+                  description: expense.description,
+                  categoryId: expense.categoryId,
+                })
+              }
+            >
+              <Copy />
+              Repetir hoy
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              {expense.chargeOn ? (
+                <Link href="/subscriptions">
+                  <Repeat2 />
+                  Ver suscripción
+                </Link>
+              ) : (
+                <Link
+                  href={createHref("/subscriptions", {
+                    nombre: title,
+                    monto: String(expense.amount),
+                    categoria: expense.categoryId,
+                    dia: day,
+                  })}
+                >
+                  <Repeat2 />
+                  Volver recurrente
+                </Link>
+              )}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
               variant="destructive"
               onSelect={() => requestDelete(expense)}
             >
@@ -192,9 +226,20 @@ export function ExpenseList({ expenses }: { expenses: ExpenseWithCategory[] }) {
   ));
 }
 
+/** Lo que ocupa el botón de acciones de una fila. Con este margen, los totales
+ *  caen en la misma columna que los montos. */
+export const AMOUNT_COLUMN_CLASS = "pr-13";
+
 export function DayHeader({ label, total }: { label: string; total: string }) {
+  const { canWrite } = useWorkspace();
+
   return (
-    <header className="bg-muted/50 text-muted-foreground flex h-9 items-center justify-between gap-3 border-y px-4 text-xs">
+    <header
+      className={cn(
+        "bg-muted/50 text-muted-foreground flex h-9 items-center justify-between gap-3 border-y px-4 text-xs",
+        canWrite && AMOUNT_COLUMN_CLASS,
+      )}
+    >
       <h3 className="font-medium first-letter:uppercase">{label}</h3>
       <span className="tabular-nums">{total}</span>
     </header>

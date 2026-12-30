@@ -6,18 +6,22 @@ import { CategoryIcon } from "~/components/common/category-icon";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import type { CivilDate } from "~/lib/civil-date";
 import { formatDayLabel } from "~/lib/format";
+import { cn } from "~/lib/utils";
 import type { RouterOutputs } from "~/trpc/react";
 
-type UpcomingCharge = NonNullable<
-  RouterOutputs["useAnalytics"]["getOverview"]["result"]
->["upcoming"][number];
+/** Cobro de una suscripción que todavía no llega. */
+export type PendingCharge = NonNullable<
+  RouterOutputs["useRecurring"]["getPending"]["result"]
+>[number];
 
-export function UpcomingCharges({
+export function PendingCharges({
   charges,
   today,
+  rowClassName,
 }: {
-  charges: UpcomingCharge[];
+  charges: PendingCharge[];
   today: CivilDate;
+  rowClassName?: string;
 }) {
   const { formatAmount } = useAppSettings();
 
@@ -27,7 +31,10 @@ export function UpcomingCharges({
         <li key={`${charge.recurringId}-${charge.chargeOn}`}>
           <Link
             href="/subscriptions"
-            className="hover:bg-accent/50 focus-visible:ring-ring/50 flex min-h-14 items-center gap-3 px-4 py-2 transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+            className={cn(
+              "hover:bg-accent/50 focus-visible:ring-ring/50 flex min-h-14 items-center gap-3 px-4 py-2 transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-inset",
+              rowClassName,
+            )}
           >
             <CategoryIcon
               icon={charge.category.icon}
