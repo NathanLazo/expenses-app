@@ -99,16 +99,22 @@ export async function createWorkspace(
   const userId = session.user.id;
   const legacy = await findLegacyData(db, session);
 
-  const owned = await db.workspace.count({ where: { ownerId: userId } });
-  if (owned >= MAX_OWNED_WORKSPACES) {
-    throw new DomainError(
-      "LIMIT_REACHED",
-      `Puedes tener hasta ${MAX_OWNED_WORKSPACES} espacios`,
-    );
-  }
-
   return db.$transaction(
     async (tx) => {
+      // Aparta la fila de la cuenta: dos altas a la vez se cuentan una tras otra.
+      await tx.user.update({
+        where: { id: userId },
+        data: { updatedAt: new Date() },
+        select: { id: true },
+      });
+      const owned = await tx.workspace.count({ where: { ownerId: userId } });
+      if (owned >= MAX_OWNED_WORKSPACES) {
+        throw new DomainError(
+          "LIMIT_REACHED",
+          `Puedes tener hasta ${MAX_OWNED_WORKSPACES} espacios`,
+        );
+      }
+
       const workspace = await tx.workspace.create({
         data: {
           name: input.name,

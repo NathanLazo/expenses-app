@@ -5,6 +5,7 @@ import { afterResponse } from "~/server/after-response";
 import { respond } from "~/server/api/contract";
 import {
   adminProcedure,
+  adminWriteProcedure,
   createTRPCRouter,
   ownerProcedure,
   protectedProcedure,
@@ -32,7 +33,7 @@ export const useMembers = createTRPCRouter({
     ),
   ),
 
-  invite: adminProcedure
+  invite: adminWriteProcedure
     .input(
       z.object({
         email: z.string().trim().toLowerCase().email().max(254),

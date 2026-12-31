@@ -8,6 +8,10 @@ import {
   receiptPrefix,
 } from "~/lib/receipt-image";
 import { createTRPCContext } from "~/server/api/trpc";
+import { DAY, hasRoom } from "~/server/counters";
+
+/** Fotos al día por persona: guardarlas cuesta. */
+const UPLOADS_PER_DAY = 100;
 
 const reject = (status: number, error: string) =>
   NextResponse.json({ error }, { status });
@@ -40,7 +44,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       // Sólo aquí se exige sesión: el aviso de "subida completa" lo manda Vercel
       // desde sus servidores, y `handleUpload` ya comprueba su firma.
       onBeforeGenerateToken: async (pathname) => {
-        const { getViewer } = await createTRPCContext({
+        const { db, getViewer } = await createTRPCContext({
           headers: request.headers,
         });
         const viewer = await getViewer();
@@ -51,6 +55,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           pathname.includes("..")
         ) {
           throw new Error("Carpeta no permitida");
+        }
+        const quota = {
+          key: `upload:${viewer.userId}`,
+          limit: UPLOADS_PER_DAY,
+          window: DAY,
+        };
+        if (!(await hasRoom(db, quota))) {
+          throw new Error("Demasiadas fotos en un día");
         }
 
         return {

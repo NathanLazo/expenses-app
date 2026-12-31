@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { signOutAction } from "~/app/(auth)/login/actions";
 import { useStones } from "~/components/auth/auth-scene";
+import { SceneHeader } from "~/components/auth/scene-layout";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -19,6 +20,7 @@ import {
 } from "~/components/ui/select";
 import { isOkResult } from "~/lib/api-types";
 import { CURRENCIES, type CurrencyCode } from "~/lib/format";
+import { leaveTo } from "~/lib/leave";
 import { TRIAL_DAYS } from "~/lib/plan";
 import {
   currencyForTimeZone,
@@ -39,10 +41,6 @@ type OnboardingFormProps = {
   invitations: Onboarding["invitations"];
   hasTrial: boolean;
 };
-
-/** Cambiar de espacio cambia todos los datos: se entra con una carga completa
- *  para no arrastrar nada de lo que hubiera en memoria. */
-const enterApp = () => window.location.assign("/");
 
 const plural = (count: number, one: string, many: string) =>
   `${count.toLocaleString("es-MX")} ${count === 1 ? one : many}`;
@@ -79,7 +77,7 @@ export function OnboardingForm({
         return;
       }
       completeStack();
-      enterApp();
+      leaveTo("/");
     },
     onError: () => setError("No se pudo crear el espacio. Inténtalo de nuevo."),
   });
@@ -87,19 +85,18 @@ export function OnboardingForm({
 
   return (
     <div className="space-y-8">
-      <header className="space-y-2">
-        <h1 className="text-heading leading-tight tracking-tight text-balance">
-          {hasWorkspace
+      <SceneHeader
+        title={
+          hasWorkspace
             ? "Un espacio más"
             : firstName
               ? `Hola, ${firstName}`
-              : "Crea tu espacio"}
-        </h1>
-        <p className="text-muted-foreground text-pretty">
-          Un espacio junta los gastos de una casa, un viaje o un negocio.
-          Después puedes invitar a más personas.
-        </p>
-      </header>
+              : "Crea tu espacio"
+        }
+      >
+        Un espacio junta los gastos de una casa, un viaje o un negocio. Después
+        puedes invitar a más personas.
+      </SceneHeader>
 
       {invitations.length > 0 ? (
         <InvitationList invitations={invitations} />
@@ -259,7 +256,7 @@ function InvitationList({
   const [items, setItems] = useState(invitations);
   const accept = api.useMembers.acceptInvitation.useMutation({
     onSuccess: (data) => {
-      if (isOkResult(data)) enterApp();
+      if (isOkResult(data)) leaveTo("/");
       else toast.error(data.message);
     },
     onError: () => toast.error("No se pudo aceptar la invitación"),

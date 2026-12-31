@@ -1,6 +1,7 @@
 /** Motivos por los que un turno se rechaza antes de ejecutar nada. */
 export const CHAT_ERROR_CODES = [
   "UNAUTHORIZED",
+  "CONFLICT",
   "PAYMENT_REQUIRED",
   "VALIDATION_ERROR",
   "CONVERSATION_FULL",

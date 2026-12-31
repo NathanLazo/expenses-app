@@ -16,11 +16,8 @@ import {
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { errorMessage, withToasts } from "~/lib/api-errors";
 import { isOkResult } from "~/lib/api-types";
+import { leaveTo } from "~/lib/leave";
 import { api } from "~/trpc/react";
-
-/** El espacio desaparece de la sesión: se vuelve a entrar con una carga completa
- *  para que no quede nada suyo en memoria. */
-const reenter = () => window.location.assign("/");
 
 /** La salida: quien es dueño borra el espacio, los demás se salen. */
 export function LeaveOrDelete() {
@@ -36,7 +33,10 @@ function LeaveRow() {
   const { workspace } = useWorkspace();
   const [isOpen, setIsOpen] = useState(false);
   const leave = api.useMembers.leave.useMutation(
-    withToasts({ error: "No se pudo salir del espacio", onDone: reenter }),
+    withToasts({
+      error: "No se pudo salir del espacio",
+      onDone: () => leaveTo("/"),
+    }),
   );
 
   return (
@@ -71,7 +71,7 @@ function DeleteRow() {
 
   const remove = api.useWorkspaces.delete.useMutation({
     onSuccess: (data) =>
-      isOkResult(data) ? reenter() : setError(data.message),
+      isOkResult(data) ? leaveTo("/") : setError(data.message),
     onError: (cause) =>
       setError(errorMessage(cause, "No se pudo borrar. Inténtalo de nuevo.")),
   });

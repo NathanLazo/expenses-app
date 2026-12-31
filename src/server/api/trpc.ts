@@ -15,7 +15,9 @@ import { db } from "~/server/db";
 import { materializeDueCharges } from "~/server/recurring/charges";
 import {
   canManage,
+  isStalePage,
   resolveViewer,
+  STALE_PAGE_MESSAGE,
   type Viewer,
 } from "~/server/workspace/viewer";
 
@@ -148,6 +150,9 @@ export const workspaceProcedure = protectedProcedure.use(
         message: "Crea un espacio de trabajo para empezar",
       });
     }
+    if (isStalePage(ctx.headers, viewer)) {
+      throw new TRPCError({ code: "CONFLICT", message: STALE_PAGE_MESSAGE });
+    }
     return next({ ctx: { viewer } });
   },
 );
@@ -158,14 +163,18 @@ export const ledgerProcedure = workspaceProcedure.use(async ({ ctx, next }) => {
   return next();
 });
 
-/** Escrituras de movimientos. Con el plan vencido el espacio es de lectura. */
-export const writeProcedure = workspaceProcedure.use(({ ctx, next }) => {
-  if (!ctx.viewer.access.canWrite) {
+function assertCanWrite({ access }: Viewer) {
+  if (!access.canWrite) {
     throw new TRPCError({
       code: "PAYMENT_REQUIRED",
       message: "Tu espacio está en modo lectura. Activa el plan para continuar",
     });
   }
+}
+
+/** Escrituras de movimientos. Con el plan vencido el espacio es de lectura. */
+export const writeProcedure = workspaceProcedure.use(({ ctx, next }) => {
+  assertCanWrite(ctx.viewer);
   return next();
 });
 
@@ -182,6 +191,13 @@ export const adminProcedure = requireRole(
   (viewer) => canManage(viewer.role),
   "Sólo quien administra el espacio puede hacer esto",
 );
+
+/** Configurar e invitar. En modo lectura todavía se puede quitar gente, salir,
+ *  borrar el espacio y pagar, que no pasan por aquí. */
+export const adminWriteProcedure = adminProcedure.use(({ ctx, next }) => {
+  assertCanWrite(ctx.viewer);
+  return next();
+});
 
 /** Cobro, roles y borrado del espacio. */
 export const ownerProcedure = requireRole(

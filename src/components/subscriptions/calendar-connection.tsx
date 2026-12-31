@@ -8,6 +8,7 @@ import { GoogleMark } from "~/components/common/google-mark";
 import { Button } from "~/components/ui/button";
 import { withToasts } from "~/lib/api-errors";
 import type { Subscription } from "~/lib/api-types";
+import { leaveTo } from "~/lib/leave";
 import { deviceTimeZone } from "~/lib/time-zone";
 import { api, type RouterOutputs } from "~/trpc/react";
 
@@ -18,9 +19,7 @@ export type CalendarStatus = NonNullable<
 /** Sale de la app hacia la pantalla de permisos de Google. Los avisos se fijan
  *  en la zona del dispositivo, que es donde van a sonar. */
 const connect = () =>
-  window.location.assign(
-    `/api/calendar/connect?tz=${encodeURIComponent(deviceTimeZone())}`,
-  );
+  leaveTo(`/api/calendar/connect?tz=${encodeURIComponent(deviceTimeZone())}`);
 
 const countOf = (count: number, one: string, many: string) =>
   count === 1 ? `1 ${one}` : `${count} ${many}`;

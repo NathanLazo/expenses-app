@@ -2,6 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import type { Session } from "next-auth";
 
 import type { WorkspaceAccess } from "~/lib/plan";
+import { WORKSPACE_HEADER } from "~/lib/shown-workspace";
 import { resolveAccess } from "~/server/billing/access";
 
 export type WorkspaceRole = "OWNER" | "ADMIN" | "MEMBER";
@@ -14,6 +15,7 @@ export interface Viewer {
   email: string;
   workspaceId: string;
   workspaceName: string;
+  ownerId: string;
   role: WorkspaceRole;
   timeZone: string | null;
   access: WorkspaceAccess;
@@ -63,6 +65,7 @@ export async function resolveViewer(
     email: session.user.email,
     workspaceId: workspace.id,
     workspaceName: workspace.name,
+    ownerId: workspace.ownerId,
     role: workspace.ownerId === userId ? "OWNER" : current.role,
     timeZone: workspace.settings?.timeZone ?? null,
     access: resolveAccess({
@@ -74,3 +77,11 @@ export async function resolveViewer(
 }
 
 export const canManage = (role: WorkspaceRole) => role !== "MEMBER";
+
+/** ¿La petición viene de una página que se cargó con otro espacio? */
+export function isStalePage(headers: Headers, { workspaceId }: Viewer) {
+  const shown = headers.get(WORKSPACE_HEADER);
+  return shown !== null && shown !== workspaceId;
+}
+
+export const STALE_PAGE_MESSAGE = "Abriste otro espacio en otra pestaña";

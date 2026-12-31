@@ -46,8 +46,8 @@ export async function saveConnection(
 
   const previous = await db.calendarConnection.findUnique({
     where: { userId },
-    select: { googleEmail: true, calendarId: true },
   });
+  const isSameAccount = previous?.googleEmail === googleEmail;
 
   await db.calendarConnection.upsert({
     where: { userId },
@@ -58,10 +58,12 @@ export async function saveConnection(
       timeZone,
       needsReconnect: false,
       // Con otra cuenta de Google el calendario anterior no existe.
-      calendarId:
-        previous?.googleEmail === googleEmail ? previous.calendarId : null,
+      calendarId: isSameAccount ? previous.calendarId : null,
     },
   });
+
+  /** La cuenta que se dejó de usar, para soltarla. */
+  return isSameAccount ? null : previous;
 }
 
 /** Sesión de trabajo con el calendario de una persona, o `null` si no lo tiene
@@ -283,24 +285,44 @@ export async function removeReminderEvents(
 }
 
 /**
- * Borra el calendario que creó la app, revoca el permiso y olvida el token. Las
- * preferencias de recordatorio se conservan por si se vuelve a conectar.
+ * Borra el calendario que creó la app en una cuenta de Google y le devuelve el
+ * permiso. Nunca lanza: soltar una cuenta tiene que funcionar aunque Google no
+ * responda.
+ */
+export async function releaseAccount({
+  userId,
+  refreshToken,
+  calendarId,
+}: {
+  userId: string;
+  refreshToken: string;
+  calendarId: string | null;
+}) {
+  try {
+    const token = decryptToken(refreshToken, userId);
+    if (calendarId) {
+      try {
+        const client = calendarClient(await getAccessToken(token));
+        await client.deleteCalendar(calendarId);
+      } catch (error) {
+        console.error("[calendar] no se pudo borrar el calendario", error);
+      }
+    }
+    await revokeToken(token);
+  } catch (error) {
+    console.error("[calendar] no se pudo soltar la cuenta", error);
+  }
+}
+
+/**
+ * Olvida la conexión. Las preferencias de recordatorio se conservan por si se
+ * vuelve a conectar.
  */
 export async function disconnectCalendar(db: PrismaClient, userId: string) {
   const connection = await db.calendarConnection.findUnique({
     where: { userId },
   });
   if (!connection) return;
-
-  try {
-    const calendar = await openCalendar(db, userId);
-    if (calendar && connection.calendarId) {
-      await calendar.client.deleteCalendar(connection.calendarId);
-    }
-  } catch (error) {
-    // Desconectar tiene que funcionar aunque Google no responda.
-    console.error("[calendar] no se pudo borrar el calendario", error);
-  }
 
   await db.$transaction([
     db.calendarConnection.deleteMany({ where: { userId } }),
@@ -309,10 +331,5 @@ export async function disconnectCalendar(db: PrismaClient, userId: string) {
       data: { syncStatus: "PENDING" },
     }),
   ]);
-
-  try {
-    await revokeToken(decryptToken(connection.refreshToken, userId));
-  } catch (error) {
-    console.error("[calendar] token ilegible al desconectar", error);
-  }
+  await releaseAccount(connection);
 }

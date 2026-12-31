@@ -8,7 +8,11 @@ import {
   exchangeCode,
 } from "~/server/calendar/google";
 import { finishConsent } from "~/server/calendar/oauth-cookie";
-import { saveConnection, syncReminders } from "~/server/calendar/service";
+import {
+  releaseAccount,
+  saveConnection,
+  syncReminders,
+} from "~/server/calendar/service";
 import { db } from "~/server/db";
 
 const finish = (result: "conectado" | "cancelado" | "permiso" | "error") =>
@@ -30,12 +34,13 @@ export async function GET(request: NextRequest) {
 
   try {
     const { refreshToken, email } = await exchangeCode(code, consent.verifier);
-    await saveConnection(db, {
+    const replaced = await saveConnection(db, {
       userId,
       googleEmail: email,
       refreshToken,
       timeZone: consent.timeZone,
     });
+    if (replaced) afterResponse("calendar", () => releaseAccount(replaced));
   } catch (error) {
     if (error instanceof CalendarAccessRevokedError) return finish("permiso");
     console.error("[calendar/callback]", error);

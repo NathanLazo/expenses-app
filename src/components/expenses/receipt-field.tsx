@@ -11,7 +11,7 @@ import {
   ACCEPTED_RECEIPT_TYPES,
   MAX_RECEIPT_BYTES,
   compressReceiptImage,
-  receiptPrefix,
+  receiptPath,
 } from "~/lib/receipt-image";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
@@ -123,7 +123,7 @@ export function ReceiptField({
       }
 
       const blob = await upload(
-        `${receiptPrefix(workspace.id)}${optimized.name}`,
+        receiptPath(workspace.id, optimized),
         optimized,
         {
           access: "public",

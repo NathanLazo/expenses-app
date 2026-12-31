@@ -6,6 +6,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { useStones } from "~/components/auth/auth-scene";
+import { SceneHeader } from "~/components/auth/scene-layout";
 import { GoogleMark } from "~/components/common/google-mark";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -71,16 +72,13 @@ export function LoginForm({
           />
         ) : (
           <div className="space-y-8">
-            <header className="space-y-2">
-              <h1 className="text-heading leading-tight tracking-tight text-balance">
-                {isInvited ? "Entra para unirte" : "Tu dinero, en calma"}
-              </h1>
-              <p className="text-muted-foreground text-pretty">
-                {isInvited
-                  ? "Usa el mismo correo al que llegó la invitación."
-                  : "Gastos, ingresos y suscripciones de tu casa en un solo lugar."}
-              </p>
-            </header>
+            <SceneHeader
+              title={isInvited ? "Entra para unirte" : "Tu dinero, en calma"}
+            >
+              {isInvited
+                ? "Usa el mismo correo al que llegó la invitación."
+                : "Gastos, ingresos y suscripciones de tu casa en un solo lugar."}
+            </SceneHeader>
 
             {error ? <Notice>{error}</Notice> : null}
             {!methods.google && !methods.email ? (

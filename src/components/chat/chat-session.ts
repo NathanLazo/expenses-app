@@ -13,6 +13,7 @@ import {
 } from "~/lib/chat-approvals";
 import { type ChatRejection, rejectionOf } from "~/lib/chat-errors";
 import type { ChatUIMessage } from "~/lib/chat-types";
+import { shownWorkspaceHeaders } from "~/lib/shown-workspace";
 import { api } from "~/trpc/react";
 
 type ChatInstance = Chat<ChatUIMessage>;
@@ -29,6 +30,7 @@ function createChat(onSettled: () => void): ChatInstance {
   const chat: ChatInstance = new Chat<ChatUIMessage>({
     transport: new DefaultChatTransport({
       api: "/api/chat",
+      headers: shownWorkspaceHeaders,
       prepareSendMessagesRequest: ({ messages }) => {
         sent = new Set(answeredCalls(messages));
         return { body: { messages } };

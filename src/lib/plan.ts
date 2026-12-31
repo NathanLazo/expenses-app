@@ -8,8 +8,9 @@ export const MAX_SEATS = 10;
 /** Espacios que puede tener una misma cuenta. */
 export const MAX_OWNED_WORKSPACES = 10;
 
-/** Respuestas del asistente por espacio y día. Confirmar una acción cuenta como
- *  otra, porque el modelo vuelve a correr. */
+/** Respuestas del asistente al día: por espacio con plan, y por cuenta dueña en
+ *  la prueba. Confirmar una acción cuenta como otra, porque el modelo vuelve a
+ *  correr. */
 export const AI_TURNS_PER_DAY = 200;
 
 export const INVITATION_DAYS = 7;

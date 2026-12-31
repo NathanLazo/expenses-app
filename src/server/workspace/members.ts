@@ -4,11 +4,14 @@ import type { Session } from "next-auth";
 import { INVITATION_DAYS, MAX_SEATS } from "~/lib/plan";
 import { DomainError, notFound } from "~/server/api/contract";
 import { appUrl } from "~/server/app-url";
+import { DAY, fingerprint, hasRoom, MINUTE } from "~/server/counters";
 import { isEmailConfigured, sendInvitation } from "~/server/email/messages";
 import type { Viewer, WorkspaceRole } from "./viewer";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-const RESEND_WAIT_MS = 60 * 1000;
+/** Correos al día que puede provocar una cuenta, y que puede recibir alguien.
+ *  Cancelar una invitación y crearla de nuevo también cuenta. */
+const EMAILS_PER_SENDER = 30;
+const EMAILS_PER_RECIPIENT = 5;
 
 const invitationUrl = (id: string) => appUrl(`/invite/${id}`);
 
@@ -96,7 +99,7 @@ export async function inviteMember(
     throw new DomainError("CONFLICT", "Esa persona ya está en el espacio");
   }
   if (existing) {
-    if (Date.now() - existing.updatedAt.getTime() < RESEND_WAIT_MS) {
+    if (Date.now() - existing.updatedAt.getTime() < MINUTE) {
       throw new DomainError(
         "LIMIT_REACHED",
         "Acabas de invitar a esa persona. Espera un minuto para reenviar",
@@ -112,7 +115,7 @@ export async function inviteMember(
   const data = {
     role,
     invitedById: userId,
-    expiresAt: new Date(Date.now() + INVITATION_DAYS * DAY_MS),
+    expiresAt: new Date(Date.now() + INVITATION_DAYS * DAY),
   };
   const invitation = await db.invitation.upsert({
     where: { workspaceId_email: { workspaceId, email } },
@@ -123,7 +126,7 @@ export async function inviteMember(
 
   const url = invitationUrl(invitation.id);
   let emailed = false;
-  if (isEmailConfigured()) {
+  if (isEmailConfigured() && (await canSendEmail(db, userId, email))) {
     try {
       await sendInvitation({
         to: email,
@@ -139,6 +142,23 @@ export async function inviteMember(
   }
 
   return { ...invitation, url, emailed };
+}
+
+/** Sin cupo la invitación se crea igual y su enlace se comparte a mano. */
+async function canSendEmail(db: PrismaClient, sender: string, email: string) {
+  const rooms = await Promise.all([
+    hasRoom(db, {
+      key: `invite:from:${sender}`,
+      limit: EMAILS_PER_SENDER,
+      window: DAY,
+    }),
+    hasRoom(db, {
+      key: `invite:to:${fingerprint(email)}`,
+      limit: EMAILS_PER_RECIPIENT,
+      window: DAY,
+    }),
+  ]);
+  return rooms.every(Boolean);
 }
 
 export async function revokeInvitation(
@@ -188,7 +208,8 @@ export async function updateMemberRole(
 /**
  * Saca a alguien del espacio. Lo que registró se queda; sus recordatorios se
  * borran, y se devuelven para quitar los eventos de su calendario: ya no debe
- * enterarse de los cobros de un espacio al que no pertenece.
+ * enterarse de los cobros de un espacio al que no pertenece. También caen las
+ * invitaciones que mandó, o podría volver a entrar con otro correo.
  */
 async function detachMember(
   db: PrismaClient,
@@ -206,6 +227,7 @@ async function detachMember(
       where: { workspaceId_userId: { workspaceId, userId } },
     }),
     db.recurringReminder.deleteMany({ where: mine }),
+    db.invitation.deleteMany({ where: { workspaceId, invitedById: userId } }),
     db.session.updateMany({
       where: { userId, activeWorkspaceId: workspaceId },
       data: { activeWorkspaceId: null },

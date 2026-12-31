@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Repeat2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { EmptyState } from "~/components/common/empty-state";
@@ -23,6 +23,7 @@ import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { useCreateParam } from "~/hooks/use-create-param";
 import { useToday } from "~/hooks/use-today";
+import { useUrlParam } from "~/hooks/use-url-param";
 import { withToasts } from "~/lib/api-errors";
 import type { Subscription } from "~/lib/api-types";
 import { type CivilDate, isCivilDate } from "~/lib/civil-date";
@@ -63,7 +64,8 @@ export function Subscriptions() {
   const { openCreate } = dialogs;
 
   useCreateParam((params) => openCreate(draftFrom(params)));
-  useCalendarResult();
+  // Google regresa a esta página con el resultado en la dirección.
+  useUrlParam("calendario", (result) => CALENDAR_RESULTS[result]?.());
 
   const setStatus = api.useRecurring.setStatus.useMutation();
   const changeStatus = (
@@ -273,17 +275,3 @@ const CALENDAR_RESULTS: Record<string, () => void> = {
       description: "Vuelve a intentarlo en un momento.",
     }),
 };
-
-/** Google regresa a esta página con el resultado en la dirección. */
-function useCalendarResult() {
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const result = params.get("calendario");
-    if (!result) return;
-
-    CALENDAR_RESULTS[result]?.();
-    params.delete("calendario");
-    const rest = params.toString();
-    window.history.replaceState(null, "", rest ? `?${rest}` : "?");
-  }, []);
-}

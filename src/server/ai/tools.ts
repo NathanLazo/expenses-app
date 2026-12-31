@@ -57,10 +57,21 @@ async function findCategory(caller: Caller, categoryId: string) {
 export function createChatTools({
   caller,
   timeZone,
+  claim,
 }: {
   caller: Caller;
   timeZone: string | null;
+  /** Aparta una llamada; falso si ya se había ejecutado. */
+  claim: (toolCallId: string) => Promise<boolean>;
 }) {
+  /** Mandar otra vez la misma confirmación no repite la acción. */
+  const once =
+    <Input, Output>(run: (input: Input) => Promise<Output>) =>
+    async (input: Input, { toolCallId }: { toolCallId: string }) =>
+      (await claim(toolCallId))
+        ? run(input)
+        : { ok: false as const, error: "Esta acción ya se había hecho." };
+
   /** Qué día fue, según el calendario de quien pregunta. */
   const toDay = (date: Date) => civilToday(timeZone, date);
 
@@ -206,45 +217,43 @@ export function createChatTools({
           .optional()
           .describe("URL de la foto del ticket que adjuntó el usuario."),
       }),
-      execute: async ({
-        amount,
-        iva,
-        categoryId,
-        date,
-        description,
-        image,
-      }) => {
-        const { category, available } = await findCategory(caller, categoryId);
+      execute: once(
+        async ({ amount, iva, categoryId, date, description, image }) => {
+          const { category, available } = await findCategory(
+            caller,
+            categoryId,
+          );
 
-        if (!category) {
+          if (!category) {
+            return {
+              ok: false as const,
+              error: "No existe esa categoría. Elige una de la lista.",
+              availableCategories: available,
+            };
+          }
+
+          const response = await caller.useExpenses.create({
+            amount,
+            iva: iva ?? null,
+            description: description ?? null,
+            date: civilToNoonUtc(date),
+            categoryId,
+            image: image ?? null,
+          });
+
+          if (!response.result) {
+            return {
+              ok: false as const,
+              error: response.message,
+            };
+          }
+
           return {
-            ok: false as const,
-            error: "No existe esa categoría. Elige una de la lista.",
-            availableCategories: available,
+            ok: true as const,
+            expense: toChatExpense({ ...response.result, category }, timeZone),
           };
-        }
-
-        const response = await caller.useExpenses.create({
-          amount,
-          iva: iva ?? null,
-          description: description ?? null,
-          date: civilToNoonUtc(date),
-          categoryId,
-          image: image ?? null,
-        });
-
-        if (!response.result) {
-          return {
-            ok: false as const,
-            error: response.message,
-          };
-        }
-
-        return {
-          ok: true as const,
-          expense: toChatExpense({ ...response.result, category }, timeZone),
-        };
-      },
+        },
+      ),
     }),
 
     updateExpense: tool({
@@ -257,7 +266,7 @@ export function createChatTools({
         date: dateInput.optional(),
         description: z.string().max(120).nullable().optional(),
       }),
-      execute: async ({ id, amount, categoryId, date, description }) => {
+      execute: once(async ({ id, amount, categoryId, date, description }) => {
         if (categoryId) {
           const { category, available } = await findCategory(
             caller,
@@ -297,7 +306,7 @@ export function createChatTools({
           previous: toChatExpense(previous.result, timeZone),
           expense: toChatExpense(response.result, timeZone),
         };
-      },
+      }),
     }),
 
     deleteExpense: tool({
@@ -312,7 +321,7 @@ export function createChatTools({
             "Descripción corta del gasto, para mostrarla al confirmar.",
           ),
       }),
-      execute: async ({ id }) => {
+      execute: once(async ({ id }) => {
         const response = await caller.useExpenses.delete({ id });
 
         if (!response.result) {
@@ -323,7 +332,7 @@ export function createChatTools({
           ok: true as const,
           expense: toChatExpense(response.result, timeZone),
         };
-      },
+      }),
     }),
 
     /* ------------------------------------------------------------- ingresos */
@@ -418,40 +427,42 @@ export function createChatTools({
           ),
         paymentMethod: z.nativeEnum(PaymentMethod).optional(),
       }),
-      execute: async ({
-        amount,
-        iva,
-        isr,
-        date,
-        description,
-        image,
-        clientId,
-        kind,
-        project,
-        paymentMethod,
-      }) => {
-        const response = await caller.useIncomes.create({
+      execute: once(
+        async ({
           amount,
-          iva: iva ?? null,
-          isr: isr ?? null,
-          description: description ?? null,
-          image: image ?? null,
-          date: civilToNoonUtc(date),
-          clientId: clientId ?? null,
+          iva,
+          isr,
+          date,
+          description,
+          image,
+          clientId,
           kind,
-          project: project ?? null,
-          paymentMethod: paymentMethod ?? null,
-        });
+          project,
+          paymentMethod,
+        }) => {
+          const response = await caller.useIncomes.create({
+            amount,
+            iva: iva ?? null,
+            isr: isr ?? null,
+            description: description ?? null,
+            image: image ?? null,
+            date: civilToNoonUtc(date),
+            clientId: clientId ?? null,
+            kind,
+            project: project ?? null,
+            paymentMethod: paymentMethod ?? null,
+          });
 
-        if (!response.result) {
-          return { ok: false as const, error: response.message };
-        }
+          if (!response.result) {
+            return { ok: false as const, error: response.message };
+          }
 
-        return {
-          ok: true as const,
-          income: toChatIncome(response.result, timeZone),
-        };
-      },
+          return {
+            ok: true as const,
+            income: toChatIncome(response.result, timeZone),
+          };
+        },
+      ),
     }),
 
     updateIncome: tool({
@@ -469,46 +480,48 @@ export function createChatTools({
         project: z.string().max(60).nullable().optional(),
         paymentMethod: z.nativeEnum(PaymentMethod).nullable().optional(),
       }),
-      execute: async ({
-        id,
-        amount,
-        iva,
-        isr,
-        date,
-        description,
-        clientId,
-        kind,
-        project,
-        paymentMethod,
-      }) => {
-        const previous = await caller.useIncomes.getOne({ id });
-        if (!previous.result) {
-          return { ok: false as const, error: previous.message };
-        }
-
-        const response = await caller.useIncomes.update({
+      execute: once(
+        async ({
           id,
           amount,
           iva,
           isr,
-          date: date ? civilToNoonUtc(date) : undefined,
+          date,
           description,
           clientId,
           kind,
           project,
           paymentMethod,
-        });
+        }) => {
+          const previous = await caller.useIncomes.getOne({ id });
+          if (!previous.result) {
+            return { ok: false as const, error: previous.message };
+          }
 
-        if (!response.result) {
-          return { ok: false as const, error: response.message };
-        }
+          const response = await caller.useIncomes.update({
+            id,
+            amount,
+            iva,
+            isr,
+            date: date ? civilToNoonUtc(date) : undefined,
+            description,
+            clientId,
+            kind,
+            project,
+            paymentMethod,
+          });
 
-        return {
-          ok: true as const,
-          previous: toChatIncome(previous.result, timeZone),
-          income: toChatIncome(response.result, timeZone),
-        };
-      },
+          if (!response.result) {
+            return { ok: false as const, error: response.message };
+          }
+
+          return {
+            ok: true as const,
+            previous: toChatIncome(previous.result, timeZone),
+            income: toChatIncome(response.result, timeZone),
+          };
+        },
+      ),
     }),
 
     deleteIncome: tool({
@@ -521,7 +534,7 @@ export function createChatTools({
           .string()
           .describe("Concepto corto del ingreso, para mostrarlo al confirmar."),
       }),
-      execute: async ({ id }) => {
+      execute: once(async ({ id }) => {
         const response = await caller.useIncomes.delete({ id });
 
         if (!response.result) {
@@ -535,7 +548,7 @@ export function createChatTools({
           ok: true as const,
           income: toChatIncome(response.result, timeZone),
         };
-      },
+      }),
     }),
 
     /* ------------------------------------------------------------- clientes */
@@ -571,7 +584,7 @@ export function createChatTools({
           .regex(/^#[0-9a-fA-F]{6}$/)
           .default("#3B82F6"),
       }),
-      execute: async (input) => {
+      execute: once(async (input) => {
         const response = await caller.useClients.create(input);
 
         if (!response.result) {
@@ -587,7 +600,7 @@ export function createChatTools({
             color: response.result.color,
           },
         };
-      },
+      }),
     }),
 
     /* ------------------------------------------------------------- análisis */
@@ -739,7 +752,7 @@ export function createChatTools({
           .describe("Cada cuántas unidades. Trimestral es MONTH con 3."),
         firstOn: dateInput.describe("Fecha del próximo cobro."),
       }),
-      execute: async (input) => {
+      execute: once(async (input) => {
         const { category, available } = await findCategory(
           caller,
           input.categoryId,
@@ -770,7 +783,7 @@ export function createChatTools({
             category,
           },
         };
-      },
+      }),
     }),
 
     createCategory: tool({
@@ -789,7 +802,7 @@ export function createChatTools({
           .optional()
           .describe("Límite de gasto por periodo, si el usuario lo menciona."),
       }),
-      execute: async ({ limit, ...input }) => {
+      execute: once(async ({ limit, ...input }) => {
         const response = await caller.useCategories.create({
           ...input,
           budget: limit,
@@ -812,7 +825,7 @@ export function createChatTools({
             limit: response.result.budget,
           },
         };
-      },
+      }),
     }),
   };
 }

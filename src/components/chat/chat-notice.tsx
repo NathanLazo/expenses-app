@@ -44,6 +44,14 @@ export function ChatNotice({
             </Button>
           ),
         };
+      case "CONFLICT":
+        return {
+          action: (
+            <Button asChild size="sm" variant="outline">
+              <a href="/chat">Recargar</a>
+            </Button>
+          ),
+        };
       case "PAYMENT_REQUIRED":
         return isOwner
           ? {

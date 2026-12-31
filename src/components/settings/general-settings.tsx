@@ -33,6 +33,12 @@ import { deviceTimeZone, timeZoneCity } from "~/lib/time-zone";
 
 const CYCLE_DAYS = Array.from({ length: 28 }, (_, index) => index + 1);
 
+/** En modo lectura el espacio tampoco se configura. */
+function useCanEdit() {
+  const { canManage, canWrite } = useWorkspace();
+  return canManage && canWrite;
+}
+
 export function GeneralSettings() {
   const { canManage } = useWorkspace();
 
@@ -81,7 +87,8 @@ function FieldError({ id, children }: { id: string; children: string | null }) {
 
 function NameSetting() {
   const id = useId();
-  const { workspace, canManage } = useWorkspace();
+  const { workspace } = useWorkspace();
+  const canEdit = useCanEdit();
   const { rename } = useSaveSettings();
   const { error, onValueChange, ...field } = useDraft(
     workspace.name,
@@ -94,8 +101,8 @@ function NameSetting() {
   );
 
   return (
-    <SettingRow label="Nombre" htmlFor={canManage ? id : undefined}>
-      {canManage ? (
+    <SettingRow label="Nombre" htmlFor={canEdit ? id : undefined}>
+      {canEdit ? (
         <>
           <Input
             id={id}
@@ -117,7 +124,7 @@ function NameSetting() {
 
 function CurrencySetting() {
   const id = useId();
-  const { canManage } = useWorkspace();
+  const canEdit = useCanEdit();
   const { currency } = useAppSettings();
   const { save } = useSaveSettings();
   const label =
@@ -127,10 +134,10 @@ function CurrencySetting() {
     <SettingRow
       label="Moneda"
       description="Cambia cómo se escriben los montos, no los convierte."
-      htmlFor={canManage ? id : undefined}
+      htmlFor={canEdit ? id : undefined}
       descriptionId={`${id}-ayuda`}
     >
-      {canManage ? (
+      {canEdit ? (
         <Select
           value={currency}
           onValueChange={(value) =>
@@ -161,7 +168,7 @@ function CurrencySetting() {
 
 function CycleSetting() {
   const id = useId();
-  const { canManage } = useWorkspace();
+  const canEdit = useCanEdit();
   const { cycleStartDay, timeZone } = useAppSettings();
   const { today } = usePeriod();
   const { save } = useSaveSettings();
@@ -179,10 +186,10 @@ function CycleSetting() {
           ? `Ahora va del ${formatLongRange(cycle.startsOn, cycle.endsOn)}.`
           : undefined
       }
-      htmlFor={canManage ? id : undefined}
+      htmlFor={canEdit ? id : undefined}
       descriptionId={`${id}-ayuda`}
     >
-      {canManage ? (
+      {canEdit ? (
         <Select
           value={String(cycleStartDay)}
           onValueChange={(value) =>
@@ -213,7 +220,7 @@ function CycleSetting() {
 
 function BudgetSetting() {
   const id = useId();
-  const { canManage } = useWorkspace();
+  const canEdit = useCanEdit();
   const { monthlyBudget, currency, formatAmount } = useAppSettings();
   const { totalDays } = usePeriod();
   const { save } = useSaveSettings();
@@ -243,10 +250,10 @@ function BudgetSetting() {
           ? `Son ${formatAmount(monthlyBudget / totalDays)} al día.`
           : "Vacío, no hay límite contra el cual comparar."
       }
-      htmlFor={canManage ? id : undefined}
+      htmlFor={canEdit ? id : undefined}
       descriptionId={`${id}-ayuda`}
     >
-      {canManage ? (
+      {canEdit ? (
         <>
           <MoneyInput
             id={id}
@@ -266,7 +273,7 @@ function BudgetSetting() {
 }
 
 function TimeZoneSetting() {
-  const { canManage } = useWorkspace();
+  const canEdit = useCanEdit();
   const { timeZone } = useAppSettings();
   const { save } = useSaveSettings();
   const [device, setDevice] = useState<string | null>(null);
@@ -275,7 +282,7 @@ function TimeZoneSetting() {
   // hidratación.
   useEffect(() => setDevice(deviceTimeZone()), []);
 
-  const canAdopt = canManage && device !== null && device !== timeZone;
+  const canAdopt = canEdit && device !== null && device !== timeZone;
 
   return (
     <SettingRow

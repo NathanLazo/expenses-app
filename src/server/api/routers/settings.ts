@@ -4,7 +4,7 @@ import { isTimeZone } from "~/lib/civil-date";
 import { CURRENCIES } from "~/lib/format";
 import { respond } from "~/server/api/contract";
 import {
-  adminProcedure,
+  adminWriteProcedure,
   createTRPCRouter,
   workspaceProcedure,
 } from "~/server/api/trpc";
@@ -34,7 +34,7 @@ export const useSettings = createTRPCRouter({
     ),
   ),
 
-  update: adminProcedure
+  update: adminWriteProcedure
     .input(
       z.object({
         cycleStartDay: z.number().int().min(1).max(28).optional(),

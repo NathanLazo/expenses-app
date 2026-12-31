@@ -7,8 +7,10 @@ import { toast } from "sonner";
 
 import { SignedInAs } from "~/app/(auth)/onboarding/onboarding-form";
 import { useStones } from "~/components/auth/auth-scene";
+import { SceneHeader } from "~/components/auth/scene-layout";
 import { Button } from "~/components/ui/button";
 import { isOkResult } from "~/lib/api-types";
+import { leaveTo } from "~/lib/leave";
 import { api, type RouterOutputs } from "~/trpc/react";
 
 type Invitation = NonNullable<
@@ -43,7 +45,7 @@ export function InviteView({
         return;
       }
       completeStack();
-      window.location.assign("/");
+      leaveTo("/");
     },
     onError: () => toast.error("No se pudo aceptar la invitación"),
   });
@@ -58,7 +60,7 @@ export function InviteView({
     const { title, body } = COPY[invitation.state];
     return (
       <div className="space-y-8">
-        <Header title={title}>{body}</Header>
+        <SceneHeader title={title}>{body}</SceneHeader>
         {invitation.state === "missing" ? (
           <Button asChild className="h-11 w-full text-base">
             <Link href="/">Ir al inicio</Link>
@@ -71,12 +73,12 @@ export function InviteView({
 
   return (
     <div className="space-y-8">
-      <Header title={`Únete a ${invitation.workspaceName}`}>
+      <SceneHeader title={`Únete a ${invitation.workspaceName}`}>
         {invitation.inviterName ?? "Alguien"} te invitó
         {invitation.role === "ADMIN"
           ? " como administrador. Podrás registrar movimientos, cambiar ajustes e invitar a más personas."
           : ". Podrás ver y registrar gastos, ingresos y suscripciones."}
-      </Header>
+      </SceneHeader>
       <div className="space-y-3">
         <Button
           className="relative h-11 w-full text-base"
@@ -99,22 +101,5 @@ export function InviteView({
       </div>
       <SignedInAs email={email} />
     </div>
-  );
-}
-
-function Header({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <header className="space-y-2">
-      <h1 className="text-heading leading-tight tracking-tight text-balance break-words">
-        {title}
-      </h1>
-      <p className="text-muted-foreground text-pretty">{children}</p>
-    </header>
   );
 }

@@ -7,14 +7,28 @@ import withPWAInit from "@ducanh2912/next-pwa";
 
 const withPWA = withPWAInit({
   dest: "public",
-  cacheOnFrontEndNav: true,
-  aggressiveFrontEndNavCaching: true,
-  reloadOnOnline: true,
+  /*
+   * Páginas y API traen datos privados: no se guardan en el equipo, donde otra
+   * cuenta podría encontrarlos. Sin red se enseña `app/~offline`.
+   */
+  cacheStartUrl: false,
+  // Recargar al volver la red tiraría lo que se esté escribiendo, y React Query
+  // ya se pone al día solo.
+  reloadOnOnline: false,
   disable: process.env.NODE_ENV === "development",
   workboxOptions: {
     disableDevLogs: true,
+    runtimeCaching: [
+      {
+        urlPattern: ({ request }) => request.mode === "navigate",
+        handler: "NetworkOnly",
+      },
+    ],
   },
 });
+
+/** Las fotos sólo salen de nuestro store. Su nombre viene en el token. */
+const blobStore = process.env.BLOB_READ_WRITE_TOKEN?.split("_")[3];
 
 /** @type {import("next").NextConfig} */
 const config = {
@@ -38,7 +52,7 @@ const config = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "*.public.blob.vercel-storage.com",
+        hostname: `${blobStore?.toLowerCase() ?? "*"}.public.blob.vercel-storage.com`,
       },
     ],
   },

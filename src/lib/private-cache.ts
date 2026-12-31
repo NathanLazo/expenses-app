@@ -1,5 +1,5 @@
-/** Borra lo que el service worker guardó de páginas privadas. Los archivos de
- *  la app no contienen datos de nadie y se quedan. */
+/** Borra lo que versiones anteriores del service worker guardaron de páginas
+ *  privadas. Los archivos de la app no contienen datos de nadie y se quedan. */
 export async function clearPrivateCache() {
   if (!("caches" in window)) return;
   const names = await caches.keys();

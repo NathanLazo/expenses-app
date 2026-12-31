@@ -39,7 +39,7 @@ type Role = Invitation["role"];
 const ROW_CLASS = "flex min-h-14 items-center gap-3 px-4 py-2";
 
 export function Members() {
-  const { canManage } = useWorkspace();
+  const { canManage, canWrite } = useWorkspace();
   const { data, isLoading, refetch } = api.useMembers.getAll.useQuery();
   const [leaving, setLeaving] = useState<Member | null>(null);
 
@@ -62,7 +62,9 @@ export function Members() {
         title="Personas"
         actions={<SeatMeter joined={members.length} {...seats} />}
       >
-        {canManage ? <InviteForm seatsLeft={seats.max - seats.used} /> : null}
+        {canManage && canWrite ? (
+          <InviteForm seatsLeft={seats.max - seats.used} />
+        ) : null}
         <ul className="divide-y border-t">
           {members.map((member) => (
             <MemberRow
@@ -226,7 +228,7 @@ function RowMenuTrigger({ label }: { label: string }) {
 }
 
 function InvitationRow({ invitation }: { invitation: Invitation }) {
-  const { canManage, isOwner } = useWorkspace();
+  const { canManage, canWrite, isOwner } = useWorkspace();
   const { timeZone } = useAppSettings();
   const { today } = usePeriod();
   const { email, role, url, isExpired, expiresAt } = invitation;
@@ -245,7 +247,7 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
     }),
   );
   const isPending = resend.isPending || revoke.isPending;
-  const canResend = isOwner || role !== "ADMIN";
+  const canResend = canWrite && (isOwner || role !== "ADMIN");
 
   return (
     <li className={cn(ROW_CLASS, revoke.isPending && "opacity-60")}>
@@ -338,7 +340,11 @@ function RemoveDialog({
       open={member !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={last ? `¿Quitar a ${personName(last)}?` : ""}
-      description="Deja de ver el espacio de inmediato. Lo que registró se queda."
+      description={
+        last?.role === "ADMIN"
+          ? "Deja de ver el espacio de inmediato y se cancelan las invitaciones que mandó. Lo que registró se queda."
+          : "Deja de ver el espacio de inmediato. Lo que registró se queda."
+      }
       confirmLabel="Quitar"
       isPending={remove.isPending}
       onConfirm={() => member && remove.mutate({ userId: member.id })}

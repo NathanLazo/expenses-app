@@ -1,27 +1,12 @@
 import "server-only";
 
-import {
-  createCipheriv,
-  createDecipheriv,
-  hkdfSync,
-  randomBytes,
-} from "node:crypto";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
-import { env } from "~/env";
-import { DomainError } from "~/server/api/contract";
+import { deriveKey } from "~/server/derived-key";
 
 const VERSION = "v1";
 
-function encryptionKey() {
-  if (!env.AUTH_SECRET) {
-    throw new DomainError("NOT_CONFIGURED", "Falta AUTH_SECRET");
-  }
-  // Se deriva una llave propia en vez de usar el secreto directo: el mismo
-  // secreto firma las cookies de sesión y no conviene compartir material.
-  return Buffer.from(
-    hkdfSync("sha256", env.AUTH_SECRET, "", "zen:calendar-refresh-token", 32),
-  );
-}
+const encryptionKey = () => deriveKey("zen:calendar-refresh-token");
 
 /**
  * Cifra el token que da acceso continuo al calendario. `context` (el id de la

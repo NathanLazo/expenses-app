@@ -2,9 +2,15 @@ import "server-only";
 
 import { del } from "@vercel/blob";
 
+import { env } from "~/env";
 import { receiptPrefix } from "~/lib/receipt-image";
 
-const BLOB_HOST_SUFFIX = ".public.blob.vercel-storage.com";
+/** Nuestro store, y no cualquiera de Vercel Blob. Su nombre viene en el token:
+ *  `vercel_blob_rw_<store>_<secreto>`. */
+const storeId = env.BLOB_READ_WRITE_TOKEN?.split("_")[3];
+const BLOB_HOST = storeId
+  ? `${storeId.toLowerCase()}.public.blob.vercel-storage.com`
+  : null;
 
 /** Tope de URLs por llamada a `del`. */
 const DELETE_BATCH = 100;
@@ -12,8 +18,7 @@ const DELETE_BATCH = 100;
 function parseBlobUrl(value: string) {
   try {
     const url = new URL(value);
-    if (url.protocol !== "https:") return null;
-    return url.hostname.endsWith(BLOB_HOST_SUFFIX) ? url : null;
+    return url.protocol === "https:" && url.hostname === BLOB_HOST ? url : null;
   } catch {
     return null;
   }
@@ -21,8 +26,12 @@ function parseBlobUrl(value: string) {
 
 /** ¿La imagen vive en la carpeta de este espacio, dentro de nuestro store? */
 export function isWorkspaceReceipt(workspaceId: string, value: string) {
-  const url = parseBlobUrl(value);
-  return url?.pathname.startsWith(`/${receiptPrefix(workspaceId)}`) ?? false;
+  const path = parseBlobUrl(value)?.pathname;
+  // Nuestras rutas no llevan caracteres codificados: un `%2F` sólo puede ser un
+  // intento de salirse de la carpeta.
+  return Boolean(
+    path?.startsWith(`/${receiptPrefix(workspaceId)}`) && !path.includes("%"),
+  );
 }
 
 /**

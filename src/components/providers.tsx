@@ -15,8 +15,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
       disableTransitionOnChange
     >
       <TRPCReactProvider>
-        <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
+        {/* Antes que la app: así ya escucha cuando una página avisa algo en
+            cuanto carga. */}
         <Toaster containerAriaLabel="Notificaciones" />
+        <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
         <PWAInstallPrompt />
       </TRPCReactProvider>
     </ThemeProvider>

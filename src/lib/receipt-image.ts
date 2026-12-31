@@ -10,6 +10,10 @@ export const MAX_RECEIPT_BYTES = 8 * 1024 * 1024;
 export const receiptPrefix = (workspaceId: string) =>
   `receipts/${workspaceId}/`;
 
+/** Con nombre neutro: el del archivo puede decir de más y la URL es pública. */
+export const receiptPath = (workspaceId: string, { type }: File) =>
+  `${receiptPrefix(workspaceId)}ticket.${type.split("/")[1] ?? "jpeg"}`;
+
 export const ACCEPTED_RECEIPT_TYPES = [
   "image/jpeg",
   "image/png",

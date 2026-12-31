@@ -119,6 +119,18 @@ export async function getBillingOverview(db: PrismaClient, viewer: Viewer) {
   };
 }
 
+/** Cierra las páginas de pago que quedaron abiertas: pagar dos dejaría dos
+ *  suscripciones cobrándose a la vez. */
+async function expireOpenCheckouts(customer: string) {
+  const { sessions } = getStripe().checkout;
+  const { data } = await sessions.list({
+    customer,
+    status: "open",
+    limit: 100,
+  });
+  await Promise.all(data.map(({ id }) => sessions.expire(id)));
+}
+
 /** Un solo cliente de Stripe por espacio, aunque se pulse el botón dos veces. */
 async function ensureCustomer(db: PrismaClient, viewer: Viewer) {
   const { workspaceId } = viewer;
@@ -156,6 +168,7 @@ export async function createCheckout(
 
   const stripe = getStripe();
   const customer = await ensureCustomer(db, viewer);
+  await expireOpenCheckouts(customer);
 
   // Se pregunta a Stripe y no a la copia local: si el webhook va atrasado, abrir
   // otro pago terminaría en dos suscripciones cobrándose a la vez.
@@ -274,18 +287,26 @@ export async function syncWorkspace(db: PrismaClient, workspaceId: string) {
   return { isActive: isPaidStatus(synced?.status) };
 }
 
-/** ¿Hay algo que Stripe vaya a seguir cobrando por este espacio? */
+/**
+ * ¿Hay algo que Stripe vaya a seguir cobrando por este espacio? Se le pregunta a
+ * Stripe: la copia local puede ir atrasada, y al borrar el espacio ya no habría
+ * desde dónde cancelar. Si Stripe no responde, falla y no se borra.
+ */
 export async function hasLiveSubscription(
   db: PrismaClient,
   workspaceId: string,
 ) {
   const billing = await db.workspaceBilling.findUnique({
     where: { workspaceId },
-    select: { stripeSubscriptionId: true, status: true },
+    select: { stripeCustomerId: true, status: true },
   });
-  return Boolean(
-    billing?.stripeSubscriptionId &&
-      billing.status &&
-      !ENDED_STATUSES.has(billing.status),
-  );
+  if (!billing) return false;
+
+  let { status } = billing;
+  if (isBillingEnabled) {
+    await expireOpenCheckouts(billing.stripeCustomerId);
+    const current = await readSubscription(billing.stripeCustomerId);
+    status = current?.status ?? null;
+  }
+  return status !== null && !ENDED_STATUSES.has(status);
 }

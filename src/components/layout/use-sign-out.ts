@@ -4,6 +4,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 
 import { endSession } from "~/app/(auth)/login/actions";
+import { leaveTo } from "~/lib/leave";
 import { clearPrivateCache } from "~/lib/private-cache";
 
 /** Cierra la sesión sin dejar en el equipo datos que otra cuenta pueda ver: la
@@ -16,7 +17,7 @@ export function useSignOut() {
       try {
         await endSession();
         await clearPrivateCache();
-        window.location.assign("/login");
+        leaveTo("/login");
       } catch {
         toast.error("No se pudo cerrar la sesión");
       }

@@ -148,7 +148,6 @@ model Workspace {
   sessions          Session[]
   billing           WorkspaceBilling?
   settings          AppSettings?
-  aiUsage           AiUsage[]
   clients           Client[]
   categories        Category[]
   expenses          Expense[]
@@ -222,17 +221,16 @@ model WorkspaceBilling {
   @@map("workspace_billing")
 }
 
-/// Mensajes de chat por día. El modelo se cobra por uso y la cuenta la paga la
-/// plataforma, así que cada espacio tiene un tope diario.
-model AiUsage {
-  workspaceId String
-  day         DateTime @db.Date
-  messages    Int      @default(0)
+/// Contadores con caducidad: cupos por ventana de tiempo y acciones que sólo
+/// pueden correr una vez. No cuelgan de un espacio ni de una cuenta a propósito:
+/// si se borraran con ellos, borrar y volver a crear reiniciaría los cupos.
+model Counter {
+  key       String   @id
+  count     Int      @default(0)
+  expiresAt DateTime
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-
-  @@id([workspaceId, day])
-  @@map("ai_usage")
+  @@index([expiresAt])
+  @@map("counters")
 }
 
 /**

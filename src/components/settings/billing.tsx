@@ -18,6 +18,7 @@ import { useAppSettings } from "~/hooks/use-app-settings";
 import { withToasts } from "~/lib/api-errors";
 import { type CivilDate, civilDaysBetween, civilToday } from "~/lib/civil-date";
 import { formatCurrency, formatDayOfMonth } from "~/lib/format";
+import { leaveTo } from "~/lib/leave";
 import { AI_TURNS_PER_DAY, MAX_SEATS } from "~/lib/plan";
 import { api, type RouterOutputs } from "~/trpc/react";
 
@@ -314,7 +315,7 @@ function compareIntervals(
   return isComparable ? `Con el pago anual ahorras ${saved}%.` : "";
 }
 
-const goTo = ({ url }: { url: string }) => window.location.assign(url);
+const goTo = ({ url }: { url: string }) => leaveTo(url);
 
 function SubscribeButton({ interval }: { interval: Interval }) {
   const checkout = api.useBilling.createCheckout.useMutation(

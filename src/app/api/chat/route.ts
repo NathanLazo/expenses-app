@@ -1,6 +1,7 @@
 import {
   convertToModelMessages,
   createUIMessageStreamResponse,
+  isStaticToolUIPart,
   isStepCount,
   safeValidateUIMessages,
   smoothStream,
@@ -10,15 +11,17 @@ import {
 
 import { answeredCalls, closeOpenCalls } from "~/lib/chat-approvals";
 import type { ChatErrorCode } from "~/lib/chat-errors";
-import type { ChatUIMessage } from "~/lib/chat-types";
+import type { ChatMessagePart, ChatUIMessage } from "~/lib/chat-types";
 import { AI_TURNS_PER_DAY } from "~/lib/plan";
 import { buildInstructions } from "~/server/ai/instructions";
 import { CHAT_MODEL } from "~/server/ai/model";
-import { takeTurn } from "~/server/ai/quota";
+import { claimCall, takeTurn } from "~/server/ai/quota";
 import { createChatTools, createToolApproval } from "~/server/ai/tools";
 import { createCaller } from "~/server/api/root";
 import { createTRPCContext } from "~/server/api/trpc";
 import { isWorkspaceReceipt } from "~/server/blob";
+import { deriveKey } from "~/server/derived-key";
+import { isStalePage, STALE_PAGE_MESSAGE } from "~/server/workspace/viewer";
 
 /** Leer un ticket y encadenar varias tools tarda más que una respuesta normal. */
 export const maxDuration = 60;
@@ -33,12 +36,22 @@ const INLINE_IMAGE = /^data:image\/(jpeg|png|webp|heic|heif);base64,/;
 
 const STATUS_BY_CODE: Record<Exclude<ChatErrorCode, "OFFLINE">, number> = {
   UNAUTHORIZED: 401,
+  CONFLICT: 409,
   PAYMENT_REQUIRED: 402,
   VALIDATION_ERROR: 400,
   CONVERSATION_FULL: 413,
   LIMIT_REACHED: 429,
   INTERNAL_ERROR: 500,
 };
+
+/** Lo que manda la interfaz. Lo demás que admite el SDK no se reenvía al modelo:
+ *  hay partes que también llevan una URL para descargar. */
+const isExpected = (part: ChatMessagePart) =>
+  part.type === "text" ||
+  part.type === "file" ||
+  part.type === "reasoning" ||
+  part.type === "step-start" ||
+  isStaticToolUIPart(part);
 
 /** `message` está escrito para la persona: el chat lo enseña tal cual. */
 const reject = (error: keyof typeof STATUS_BY_CODE, message: string) =>
@@ -59,6 +72,9 @@ async function answer(req: Request) {
   const viewer = await context.getViewer();
 
   if (!viewer) return reject("UNAUTHORIZED", "Tu sesión terminó.");
+  if (isStalePage(req.headers, viewer)) {
+    return reject("CONFLICT", `${STALE_PAGE_MESSAGE}.`);
+  }
   if (!viewer.access.canWrite) {
     return reject("PAYMENT_REQUIRED", "El espacio está en modo lectura.");
   }
@@ -74,7 +90,12 @@ async function answer(req: Request) {
   }
 
   const messages = closeOpenCalls(
-    parsed.data.filter((message) => message.role !== "system"),
+    parsed.data
+      .filter((message) => message.role !== "system")
+      .map((message) => ({
+        ...message,
+        parts: message.parts.filter(isExpected),
+      })),
   );
   const parts = messages.flatMap((message) => message.parts);
   const photos = parts.flatMap((part) => (part.type === "file" ? [part] : []));
@@ -85,7 +106,9 @@ async function answer(req: Request) {
     parts.reduce(
       // Las fotos incrustadas pesan mucho como texto, pero no como contexto.
       (sum, part) =>
-        part.type === "file" ? sum : sum + JSON.stringify(part).length,
+        sum +
+        JSON.stringify(part.type === "file" ? { ...part, url: "" } : part)
+          .length,
       0,
     ) > MAX_HISTORY_CHARS
   ) {
@@ -117,8 +140,18 @@ async function answer(req: Request) {
     model: CHAT_MODEL,
     instructions: await buildInstructions({ caller, viewer, messages }),
     messages: await convertToModelMessages(messages),
-    tools: createChatTools({ caller, timeZone: viewer.timeZone }),
+    tools: createChatTools({
+      caller,
+      timeZone: viewer.timeZone,
+      claim: (toolCallId) =>
+        claimCall(context.db, viewer.workspaceId, toolCallId),
+    }),
     toolApproval: createToolApproval(caller),
+    // Sólo se ejecuta lo que este servidor propuso: la firma ata la
+    // confirmación a esa acción, con esos datos y en este espacio.
+    experimental_toolApprovalSecret: deriveKey(
+      `zen:chat-approvals:${viewer.workspaceId}`,
+    ),
     stopWhen: isStepCount(8),
     maxOutputTokens: MAX_OUTPUT_TOKENS,
     abortSignal: req.signal,

@@ -1,7 +1,19 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
+import { toast } from "sonner";
 
+import { useUrlParam } from "~/hooks/use-url-param";
+import {
+  rememberShownWorkspace,
+  STALE_PAGE_PARAM,
+} from "~/lib/shown-workspace";
 import { api, type RouterOutputs } from "~/trpc/react";
 
 export type SessionSnapshot = NonNullable<
@@ -34,6 +46,16 @@ export function WorkspaceProvider({
   initialSession: SessionSnapshot & { current: CurrentWorkspace };
   children: React.ReactNode;
 }) {
+  // El de la carga, aunque la sesión ya apunte a otro. Antes de que las
+  // consultas de la pantalla salgan, que es en sus propios efectos.
+  const [shownId] = useState(initialSession.current.id);
+  useLayoutEffect(() => rememberShownWorkspace(shownId), [shownId]);
+  useUrlParam(STALE_PAGE_PARAM, () =>
+    toast.info(`Ahora estás en ${initialSession.current.name}`, {
+      description: "Cambiaste de espacio en otra pestaña.",
+    }),
+  );
+
   const { data } = api.useWorkspaces.getSession.useQuery(undefined, {
     initialData: {
       result: initialSession,

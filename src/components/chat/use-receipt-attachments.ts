@@ -10,7 +10,7 @@ import {
   ACCEPTED_RECEIPT_TYPES,
   MAX_RECEIPT_BYTES,
   compressReceiptImage,
-  receiptPrefix,
+  receiptPath,
 } from "~/lib/receipt-image";
 
 export type ChatAttachment = {
@@ -100,17 +100,13 @@ export function useReceiptAttachments() {
     }
 
     try {
-      const { url } = await upload(
-        `${receiptPrefix(workspace.id)}${photo.name}`,
-        photo,
-        {
-          access: "public",
-          handleUploadUrl: "/api/receipts/upload",
-          contentType: photo.type,
-          onUploadProgress: ({ percentage }) =>
-            patch(id, { progress: percentage }),
-        },
-      );
+      const { url } = await upload(receiptPath(workspace.id, photo), photo, {
+        access: "public",
+        handleUploadUrl: "/api/receipts/upload",
+        contentType: photo.type,
+        onUploadProgress: ({ percentage }) =>
+          patch(id, { progress: percentage }),
+      });
       const isKept = patch(id, {
         status: "ready",
         url,

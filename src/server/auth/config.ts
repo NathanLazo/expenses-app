@@ -5,8 +5,10 @@ import type { DefaultSession, NextAuthConfig } from "next-auth";
 import type { Provider } from "next-auth/providers";
 import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
+import { headers } from "next/headers";
 
 import { env } from "~/env";
+import { fingerprint, hasRoom, HOUR, MINUTE } from "~/server/counters";
 import { db } from "~/server/db";
 import { sendMagicLink } from "~/server/email/messages";
 
@@ -26,10 +28,9 @@ declare module "next-auth" {
 /** Columnas propias de la tabla `sessions` que el adaptador lee completas. */
 type SessionRow = { id: string; activeWorkspaceId: string | null };
 
+/** Auth.js mide en segundos. */
 const DAY = 24 * 60 * 60;
 const MAGIC_LINK_MAX_AGE = DAY;
-const MAGIC_LINK_WINDOW = 10 * 60;
-const MAGIC_LINKS_PER_WINDOW = 3;
 
 const providers: Provider[] = [];
 
@@ -67,22 +68,29 @@ export const signInMethods = {
 };
 
 /**
- * Límite por correo, no por IP: lo que hay que evitar es que alguien use el
- * formulario para llenarle la bandeja a otra persona. La fecha de creación se
- * deduce del vencimiento, que siempre está a un día.
+ * Por correo, para que nadie use el formulario para llenarle la bandeja a otra
+ * persona. Por IP, para que no lo use contra muchas a la vez; con margen, porque
+ * una oficina entera sale por la misma.
  */
-async function exceedsMagicLinkLimit(email: string) {
-  const recent = await db.verificationToken.count({
-    where: {
-      identifier: email,
-      expires: {
-        gt: new Date(
-          Date.now() + (MAGIC_LINK_MAX_AGE - MAGIC_LINK_WINDOW) * 1000,
-        ),
-      },
-    },
-  });
-  return recent >= MAGIC_LINKS_PER_WINDOW;
+async function canSendMagicLink(email: string) {
+  const forwarded = (await headers()).get("x-forwarded-for");
+  const ip = forwarded?.split(",")[0]?.trim();
+
+  const rooms = await Promise.all([
+    hasRoom(db, {
+      key: `login:email:${fingerprint(email.toLowerCase())}`,
+      limit: 3,
+      window: 10 * MINUTE,
+    }),
+    ip
+      ? hasRoom(db, {
+          key: `login:ip:${fingerprint(ip)}`,
+          limit: 20,
+          window: HOUR,
+        })
+      : true,
+  ]);
+  return rooms.every(Boolean);
 }
 
 export const authConfig = {
@@ -105,7 +113,7 @@ export const authConfig = {
 
       if (email?.verificationRequest) {
         if (!user.email) return false;
-        if (await exceedsMagicLinkLimit(user.email)) {
+        if (!(await canSendMagicLink(user.email))) {
           return "/login?error=Limite";
         }
       }

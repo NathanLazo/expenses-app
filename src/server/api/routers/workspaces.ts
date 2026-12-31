@@ -3,7 +3,7 @@ import { z } from "zod";
 import { afterResponse } from "~/server/after-response";
 import { respond } from "~/server/api/contract";
 import {
-  adminProcedure,
+  adminWriteProcedure,
   createTRPCRouter,
   ownerProcedure,
   protectedProcedure,
@@ -87,7 +87,7 @@ export const useWorkspaces = createTRPCRouter({
       ),
     ),
 
-  rename: adminProcedure
+  rename: adminWriteProcedure
     .input(z.object({ name: nameInput }))
     .mutation(({ input, ctx }) =>
       respond(
