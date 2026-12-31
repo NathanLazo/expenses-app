@@ -290,8 +290,9 @@ type InvitedTo = { workspaceName: string; inviterName: string | null };
 
 export type InvitationView =
   | { state: "missing" }
-  /** Entró con otra cuenta. No se dice de qué espacio es ni para quién. */
-  | { state: "wrong-account" }
+  /** Entró con otra cuenta, la de `signedInAs`. No se dice de qué espacio es ni
+   *  para quién. */
+  | { state: "wrong-account"; signedInAs: string }
   /** `hasAccount`: si ya puede entrar o primero tiene que registrarse. */
   | ({ state: "signed-out"; email: string; hasAccount: boolean } & InvitedTo)
   | ({ state: "ready"; id: string; role: MemberRole } & InvitedTo);
@@ -331,7 +332,7 @@ export async function getInvitation(
   }
   return session.user.email === email
     ? { state: "ready", id, role, ...invitedTo }
-    : { state: "wrong-account" };
+    : { state: "wrong-account", signedInAs: session.user.email };
 }
 
 /** Hacen falta el enlace y el correo: el enlace prueba que la invitación llegó a

@@ -1,23 +1,22 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { EmailText } from "~/components/common/email-text";
 import { Panel } from "~/components/common/panel";
+import { Field, fieldProps } from "~/components/forms/field";
 import { FormFooter } from "~/components/forms/form-footer";
 import { PasswordInput } from "~/components/forms/password-input";
 import { SettingRow } from "~/components/settings/setting-row";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
 import { ModalBody, ResponsiveModal } from "~/components/ui/responsive-modal";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useDraft } from "~/hooks/use-draft";
 import { errorMessage, saveOptimistic } from "~/lib/api-errors";
 import { isOkResult } from "~/lib/api-types";
 import { PASSWORD_MIN, passwordProblem } from "~/lib/password";
-import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
 
 /** Lo que es de la persona y no del espacio. */
@@ -148,16 +147,21 @@ function PasswordSetting() {
   );
 }
 
-type Field = "current" | "next";
-
 function PasswordForm({ onDone }: { onDone: () => void }) {
   const id = useId();
   const { user } = useWorkspace();
+  const form = useRef<HTMLFormElement>(null);
   const [values, setValues] = useState({ current: "", next: "" });
   const [problem, setProblem] = useState<{
-    field: Field;
+    field: keyof typeof values;
     message: string;
   } | null>(null);
+
+  const reject = (field: keyof typeof values, message: string) => {
+    setProblem({ field, message });
+    const input = form.current?.elements.namedItem(field);
+    if (input instanceof HTMLInputElement) input.select();
+  };
 
   const change = api.useAccount.changePassword.useMutation({
     onSuccess: (data) => {
@@ -166,46 +170,53 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
         onDone();
         return;
       }
-      setProblem({
-        field: data.error === "VALIDATION_ERROR" ? "next" : "current",
-        message: data.message,
-      });
+      reject(
+        data.error === "VALIDATION_ERROR" ? "next" : "current",
+        data.message,
+      );
     },
     onError: (cause) =>
       toast.error(errorMessage(cause, "No se pudo cambiar la contraseña")),
   });
 
-  const field = (name: Field) => ({
-    id: `${id}-${name}`,
-    value: values[name],
-    onValueChange: (text: string) => {
-      setValues((current) => ({ ...current, [name]: text }));
-      setProblem(null);
-    },
-    problem: problem?.field === name ? problem.message : null,
-  });
+  const passwordField = (
+    name: keyof typeof values,
+    label: string,
+    help?: string,
+  ) => {
+    const fieldId = `${id}-${name}`;
+    const message = problem?.field === name ? problem.message : null;
+    return (
+      <Field id={fieldId} label={label} problem={message} help={help}>
+        <PasswordInput
+          {...fieldProps(fieldId, message)}
+          name={name}
+          autoComplete={name === "next" ? "new-password" : "current-password"}
+          value={values[name]}
+          onChange={({ target }) => {
+            setValues((current) => ({ ...current, [name]: target.value }));
+            setProblem(null);
+          }}
+        />
+      </Field>
+    );
+  };
 
   return (
     <form
+      ref={form}
       noValidate
       onSubmit={(event) => {
         event.preventDefault();
         if (change.isPending) return;
 
         const weakness = passwordProblem(values.next, user.email);
-        if (!values.current) {
-          setProblem({
-            field: "current",
-            message: "Escribe tu contraseña actual",
-          });
-        } else if (weakness) {
-          setProblem({ field: "next", message: weakness });
-        } else {
-          change.mutate(values);
-        }
+        if (!values.current) reject("current", "Escribe tu contraseña actual");
+        else if (weakness) reject("next", weakness);
+        else change.mutate(values);
       }}
     >
-      <ModalBody className="space-y-1">
+      <ModalBody className="space-y-3">
         {/* Para que el gestor de contraseñas sepa de qué cuenta es. */}
         <input
           type="text"
@@ -214,17 +225,12 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
           readOnly
           hidden
         />
-        <PasswordRow
-          label="Contraseña actual"
-          autoComplete="current-password"
-          {...field("current")}
-        />
-        <PasswordRow
-          label="Contraseña nueva"
-          autoComplete="new-password"
-          help={`${PASSWORD_MIN} caracteres o más`}
-          {...field("next")}
-        />
+        {passwordField("current", "Contraseña actual")}
+        {passwordField(
+          "next",
+          "Contraseña nueva",
+          `${PASSWORD_MIN} caracteres o más`,
+        )}
       </ModalBody>
       <FormFooter
         submitLabel="Cambiar contraseña"
@@ -232,45 +238,5 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
         onCancel={onDone}
       />
     </form>
-  );
-}
-
-function PasswordRow({
-  id,
-  label,
-  help,
-  problem,
-  onValueChange,
-  ...input
-}: {
-  id: string;
-  label: string;
-  help?: string;
-  problem: string | null;
-  value: string;
-  onValueChange: (text: string) => void;
-  autoComplete: "current-password" | "new-password";
-}) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      <PasswordInput
-        id={id}
-        {...input}
-        onChange={(event) => onValueChange(event.target.value)}
-        aria-invalid={problem ? true : undefined}
-        aria-describedby={`${id}-ayuda`}
-      />
-      <p
-        id={`${id}-ayuda`}
-        aria-live="polite"
-        className={cn(
-          "text-ui min-h-5",
-          problem ? "text-destructive" : "text-muted-foreground",
-        )}
-      >
-        {problem ?? help}
-      </p>
-    </div>
   );
 }

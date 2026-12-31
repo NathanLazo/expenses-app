@@ -18,7 +18,7 @@ import { SegmentedControl } from "~/components/common/segmented-control";
 import { useExpenseDialog } from "~/components/expenses/expense-dialog-provider";
 import { useCommandMenu } from "~/components/layout/command-menu";
 import { usePageAction } from "~/components/layout/page-actions";
-import { useSignOut } from "~/components/layout/use-sign-out";
+import { useSignOut } from "~/hooks/use-sign-out";
 import { Button } from "~/components/ui/button";
 import {
   Sheet,

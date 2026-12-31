@@ -50,103 +50,116 @@ const resetInput = z.object({
   password: passwordInput,
 });
 
-/** Valida el formulario y ejecuta la tarea. Devuelve el problema, si lo hubo. */
-async function attempt<Schema extends z.ZodTypeAny>(
+type Problem = Extract<AccessState, { status: "problem" }>;
+
+/** Valida el formulario y ejecuta la tarea. */
+async function attempt<Schema extends z.ZodTypeAny, Result>(
   schema: Schema,
   formData: FormData,
   failure: string,
-  task: (input: z.output<Schema>) => Promise<void>,
-): Promise<AccessState> {
+  task: (input: z.output<Schema>) => Promise<Result>,
+): Promise<{ problem: Problem } | { problem: null; result: Result }> {
   const parsed = schema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) {
     const [issue] = parsed.error.issues;
     return {
-      status: "problem",
-      field: (issue?.path[0] ?? "form") as AccessField | "form",
-      message: issue?.message ?? failure,
+      problem: {
+        status: "problem",
+        field: (issue?.path[0] ?? "form") as Problem["field"],
+        message: issue?.message ?? failure,
+      },
     };
   }
 
-  const { error, message } = await respond({ ok: "", error: failure }, () =>
+  const answer = await respond({ ok: "", error: failure }, () =>
     task(parsed.data as z.output<Schema>),
   );
-  return error
-    ? { status: "problem", field: FIELD_BY_ERROR[error] ?? "form", message }
-    : null;
+  if (answer.error !== null) {
+    const { error, message } = answer;
+    return {
+      problem: {
+        status: "problem",
+        field: FIELD_BY_ERROR[error] ?? "form",
+        message,
+      },
+    };
+  }
+  return { problem: null, result: answer.result };
+}
+
+/** Comprueba quién es, abre su sesión y lo lleva a donde iba. */
+async function enter<Schema extends z.ZodTypeAny>(
+  schema: Schema,
+  formData: FormData,
+  failure: string,
+  identify: (input: z.output<Schema>) => Promise<string>,
+): Promise<AccessState> {
+  const attempted = await attempt(schema, formData, failure, async (input) => {
+    const userId = await identify(input);
+    await openSession(db, userId);
+    return landingFor(userId, safeReturnTo(formData.get("volver")));
+  });
+  return attempted.problem ?? redirect(attempted.result);
+}
+
+/** Quien no tiene espacio va directo a crearlo: la app lo mandaría ahí de todos
+ *  modos, pero después de dejar la pantalla en blanco. */
+async function landingFor(userId: string, returnTo: string) {
+  if (returnTo.startsWith("/invite/")) return returnTo;
+  const membership = await db.membership.findFirst({
+    where: { userId },
+    select: { id: true },
+  });
+  return membership ? returnTo : "/onboarding";
 }
 
 /** En Vercel este encabezado lo escribe su proxy, no quien hace la petición. */
 const clientIp = async () =>
   (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
 
-export async function login(
-  _previous: AccessState,
-  formData: FormData,
-): Promise<AccessState> {
-  const problem = await attempt(
+export async function login(_previous: AccessState, formData: FormData) {
+  return enter(
     loginInput,
     formData,
     "No se pudo entrar. Inténtalo de nuevo.",
-    async (input) => {
-      await openSession(db, await signIn(db, input, await clientIp()));
-    },
+    async (input) => signIn(db, input, await clientIp()),
   );
-  return problem ?? redirect(safeReturnTo(formData.get("volver")));
 }
 
-export async function register(
-  _previous: AccessState,
-  formData: FormData,
-): Promise<AccessState> {
-  const problem = await attempt(
+export async function register(_previous: AccessState, formData: FormData) {
+  return enter(
     signUpInput,
     formData,
     "No se pudo crear la cuenta. Inténtalo de nuevo.",
-    async (input) => {
-      await openSession(db, await signUp(db, input, await clientIp()));
-    },
+    async (input) => signUp(db, input, await clientIp()),
   );
-  return problem ?? redirect(safeReturnTo(formData.get("volver")));
+}
+
+export async function finishReset(_previous: AccessState, formData: FormData) {
+  return enter(
+    resetInput,
+    formData,
+    "No se pudo cambiar la contraseña. Inténtalo de nuevo.",
+    (input) => resetPassword(db, input),
+  );
 }
 
 export async function askForReset(
   _previous: AccessState,
   formData: FormData,
 ): Promise<AccessState> {
-  let sentTo = "";
-  const problem = await attempt(
+  const attempted = await attempt(
     resetRequestInput,
     formData,
     "No se pudo mandar el correo. Inténtalo de nuevo.",
     async ({ email }) => {
       await requestPasswordReset(db, email, await clientIp());
-      sentTo = email;
+      return email;
     },
   );
-  return problem ?? { status: "sent", email: sentTo };
-}
-
-export async function finishReset(
-  _previous: AccessState,
-  formData: FormData,
-): Promise<AccessState> {
-  const problem = await attempt(
-    resetInput,
-    formData,
-    "No se pudo cambiar la contraseña. Inténtalo de nuevo.",
-    async (input) => {
-      await openSession(db, await resetPassword(db, input));
-    },
-  );
-  return problem ?? redirect("/");
+  return attempted.problem ?? { status: "sent", email: attempted.result };
 }
 
 export async function endSession() {
   await signOut({ redirect: false });
-}
-
-/** Con `volver`, la siguiente cuenta entra directo a donde estaba esta. */
-export async function signOutAction(formData: FormData) {
-  await endSession();
-  redirect(safeReturnTo(formData.get("volver"), "/login"));
 }

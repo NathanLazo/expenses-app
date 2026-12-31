@@ -3,9 +3,9 @@
 import { useRef, useState } from "react";
 
 import { useProblem } from "~/components/auth/access-form";
+import { Field, fieldProps } from "~/components/forms/field";
 import { PasswordInput } from "~/components/forms/password-input";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
 import { suggestEmail } from "~/lib/email-typo";
 import { PASSWORD_MIN } from "~/lib/password";
 import { cn } from "~/lib/utils";
@@ -21,55 +21,8 @@ function useField(name: "name" | "email" | "password") {
   const problem = useProblem(name);
   return {
     problem,
-    input: {
-      id: name,
-      name,
-      required: true,
-      "aria-invalid": problem ? true : undefined,
-      "aria-describedby": `${name}-ayuda`,
-    },
+    input: { ...fieldProps(name, problem), name, required: true },
   };
-}
-
-function Field({
-  id,
-  label,
-  problem,
-  help,
-  aside,
-  children,
-}: {
-  id: string;
-  label: string;
-  problem: string | null;
-  help?: React.ReactNode;
-  /** Enlace frente a la etiqueta. Va después del campo para no estorbar al
-   *  pasar de uno a otro con Tab. */
-  aside?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="relative space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      {aside ? (
-        <span className="text-ui absolute top-0 right-0 leading-none">
-          {aside}
-        </span>
-      ) : null}
-      {/* Alto fijo: el mensaje aparece sin mover lo de abajo. */}
-      <p
-        id={`${id}-ayuda`}
-        aria-live="polite"
-        className={cn(
-          "text-ui min-h-5",
-          problem ? "text-destructive" : "text-muted-foreground",
-        )}
-      >
-        {problem ?? help}
-      </p>
-    </div>
-  );
 }
 
 export function NameField({ autoFocus }: { autoFocus?: boolean }) {

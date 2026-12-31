@@ -6,7 +6,7 @@ import Link from "next/link";
 
 import { MemberAvatar, personName } from "~/components/common/member-avatar";
 import { useCommandMenu } from "~/components/layout/command-menu";
-import { useSignOut } from "~/components/layout/use-sign-out";
+import { useSignOut } from "~/hooks/use-sign-out";
 import {
   DropdownMenu,
   DropdownMenuContent,

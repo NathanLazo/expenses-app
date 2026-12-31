@@ -131,7 +131,7 @@ export function AccessForm({
         ref={ref}
         noValidate
         action={submitEarly}
-        className="space-y-1"
+        className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
           if (isPending) return;

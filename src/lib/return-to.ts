@@ -5,9 +5,9 @@ const ACCESS = /^\/(login|signup|reset|api)(?![\w-])/;
  * aceptan rutas internas: `//otro.sitio` y `/\otro.sitio` son dominios ajenos
  * para el navegador. Tampoco las de acceso, que mandarían de regreso.
  */
-export function safeReturnTo(value: unknown, fallback = "/") {
-  if (typeof value !== "string" || !/^\/(?![/\\])/.test(value)) return fallback;
-  return ACCESS.test(value) ? fallback : value;
+export function safeReturnTo(value: unknown) {
+  const isInternal = typeof value === "string" && /^\/(?![/\\])/.test(value);
+  return isInternal && !ACCESS.test(value) ? value : "/";
 }
 
 /** Enlace a una pantalla de acceso que recuerda a dónde se iba. */

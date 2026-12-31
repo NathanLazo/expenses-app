@@ -98,7 +98,7 @@ export function RowReceipt({
 export function RowAuthor({
   person,
 }: {
-  person: { name: string | null; image: string | null } | null;
+  person: { name: string | null } | null;
 }) {
   const { isShared } = useWorkspace();
   if (!isShared || !person) return null;

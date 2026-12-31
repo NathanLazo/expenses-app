@@ -54,7 +54,7 @@ export const useMembers = createTRPCRouter({
     ),
 
   revokeInvitation: adminProcedure
-    .input(z.object({ email: z.string() }))
+    .input(z.object({ email: emailInput }))
     .mutation(({ input, ctx }) =>
       respond(
         { ok: "Invitación cancelada", error: "No se pudo cancelar" },

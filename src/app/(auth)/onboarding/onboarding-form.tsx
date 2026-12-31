@@ -10,7 +10,6 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { signOutAction } from "~/app/(auth)/actions";
 import { useStones } from "~/components/auth/auth-scene";
 import { SceneHeader } from "~/components/auth/scene-layout";
 import { Button } from "~/components/ui/button";
@@ -23,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { useSignOut } from "~/hooks/use-sign-out";
 import { isOkResult } from "~/lib/api-types";
 import { CURRENCIES, type CurrencyCode } from "~/lib/format";
 import { leaveTo } from "~/lib/leave";
@@ -250,28 +250,20 @@ function Note({
   );
 }
 
-export function SignedInAs({
-  email,
-  returnTo,
-}: {
-  email: string;
-  /** A dónde va quien entre con otra cuenta. */
-  returnTo?: string;
-}) {
+function SignedInAs({ email }: { email: string }) {
+  const { signOut, isPending } = useSignOut();
   return (
-    <form
-      action={signOutAction}
-      className="text-muted-foreground text-ui flex flex-wrap items-center gap-x-1"
-    >
-      {returnTo ? <input type="hidden" name="volver" value={returnTo} /> : null}
+    <p className="text-muted-foreground text-ui flex flex-wrap items-center gap-x-1">
       Entraste como
       <span className="text-foreground wrap-anywhere">{email}</span>
       <button
-        type="submit"
+        type="button"
+        disabled={isPending}
+        onClick={signOut}
         className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm underline underline-offset-4 transition-colors outline-none focus-visible:ring-[3px]"
       >
         Usar otra cuenta
       </button>
-    </form>
+    </p>
   );
 }
