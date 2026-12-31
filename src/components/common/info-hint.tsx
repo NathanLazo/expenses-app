@@ -8,6 +8,29 @@ import {
   PopoverTrigger,
 } from "~/components/ui/popover";
 
+/** Un nombre y su ayuda. El icono va pegado a la última palabra, para que no se
+ *  quede solo si el nombre ocupa dos renglones. */
+export function HintedLabel({
+  children,
+  hint,
+}: {
+  children: string;
+  hint?: React.ReactNode;
+}) {
+  if (!hint) return children;
+  const words = children.split(" ");
+  const last = words.pop();
+  return (
+    <>
+      {words.map((word) => `${word} `).join("")}
+      <span className="inline-flex items-center gap-0.5 align-bottom whitespace-nowrap">
+        {last}
+        {hint}
+      </span>
+    </>
+  );
+}
+
 type InfoHintProps = {
   /** De qué cifra habla, para quien usa lector de pantalla. */
   label: string;

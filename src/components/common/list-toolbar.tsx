@@ -20,7 +20,7 @@ const ORDERS = [
 ] as const;
 
 /** Buscar, ordenar y descargar una lista de movimientos. `/` enfoca el buscador
- *  y Escape lo limpia. */
+ *  y Escape lo limpia. En un teléfono, al escribir el campo ocupa toda la fila. */
 export function ListToolbar({
   searchLabel,
   search,
@@ -38,7 +38,7 @@ export function ListToolbar({
   onExport?: () => void;
 }) {
   return (
-    <div className="flex items-center gap-2 p-2">
+    <div className="group/toolbar flex items-center gap-1 p-2 @sm:gap-2">
       <div className="relative min-w-0 flex-1">
         <Search
           aria-hidden
@@ -54,7 +54,7 @@ export function ListToolbar({
           }}
           placeholder="Buscar"
           aria-label={searchLabel}
-          className="h-8 border-transparent bg-transparent pl-9 shadow-none dark:bg-transparent"
+          className="h-8 border-transparent bg-transparent pr-1 pl-9 shadow-none dark:bg-transparent"
         />
       </div>
       <SegmentedControl
@@ -62,13 +62,14 @@ export function ListToolbar({
         options={ORDERS}
         value={order}
         onValueChange={onOrderChange}
+        className="@max-md:group-has-[input:focus]/toolbar:hidden"
       />
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-foreground size-8"
+            className="text-muted-foreground size-8 @max-md:group-has-[input:focus]/toolbar:hidden"
             aria-label="Descargar la lista en CSV"
             disabled={!onExport}
             onClick={onExport}

@@ -14,7 +14,7 @@ import { usePeriod } from "~/components/providers/period-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import type { ChatTools } from "~/lib/chat-types";
 import { addCivilDays, civilParts, civilToLocal } from "~/lib/civil-date";
-import { formatDayTick, formatPercent, ofPeriod } from "~/lib/format";
+import { formatDayTick, ofPeriod } from "~/lib/format";
 import { clientLook, NO_CLIENT, roundToCents } from "~/lib/income";
 
 const TrendChart = dynamic(() => import("~/components/charts/trend-chart"), {
@@ -162,7 +162,7 @@ export function ClientShares({
   input: ChatTools["getIncomeByClient"]["input"];
   output: Output<"getIncomeByClient">;
 }) {
-  const { formatAmount } = useAppSettings();
+  const { formatAmount, formatPercent } = useAppSettings();
   const openCycle = useCycleOpener(input);
   const { clients, totalNet } = output;
 

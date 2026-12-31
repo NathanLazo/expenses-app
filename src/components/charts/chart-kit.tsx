@@ -1,5 +1,6 @@
 "use client";
 
+import { scaleLinear } from "d3-scale";
 import { useEffect } from "react";
 
 import {
@@ -22,6 +23,27 @@ export const GRID_PROPS = {
   strokeDasharray: "0",
   fadeHorizontal: false,
 } as const;
+
+/**
+ * Márgenes de una gráfica con montos en el eje. El izquierdo crece con la cifra
+ * más larga: "$ 3000 M" no cabe donde sí cabe "$20 k".
+ */
+export function chartMargin(
+  highest: number,
+  formatTick: (value: number) => string,
+) {
+  const ticks = scaleLinear([0, highest * 1.1], [0, 1])
+    .nice()
+    .ticks(GRID_PROPS.numTicksRows);
+  const longest = Math.max(...ticks.map((tick) => formatTick(tick).length), 0);
+
+  return {
+    top: 16,
+    right: 16,
+    bottom: 32,
+    left: Math.max(48, longest * 7 + 10),
+  };
+}
 
 /** Entra de izquierda a derecha una sola vez. */
 export const REVEAL_PROPS = {
@@ -84,8 +106,9 @@ export function ActivePoint({
   return null;
 }
 
-/** Nombre de una línea de referencia, encima de su extremo izquierdo: ahí los
- *  acumulados van bajos y no hay con qué chocar. */
+/** Nombre de una línea de referencia, encima de un extremo. A la izquierda los
+ *  acumulados van bajos; si la línea también, el espacio libre está a la
+ *  derecha. */
 export function ReferenceLabel({
   value,
   children,
@@ -93,15 +116,22 @@ export function ReferenceLabel({
   value: number;
   children: string;
 }) {
-  const { innerWidth } = useChartStable();
+  const { innerWidth, innerHeight } = useChartStable();
   const yScale = useYScale();
   if (innerWidth <= 0) return null;
 
+  const y = yScale(value) ?? 0;
+  const isLow = y > innerHeight * 0.6;
+
   return (
     <text
-      x={0}
-      y={(yScale(value) ?? 0) - 6}
-      className="fill-muted-foreground text-xs"
+      x={isLow ? innerWidth : 0}
+      y={y - 6}
+      textAnchor={isLow ? "end" : "start"}
+      // El borde del color del fondo la separa de las líneas que la crucen.
+      className="fill-muted-foreground stroke-card text-xs [paint-order:stroke]"
+      strokeWidth={4}
+      strokeLinejoin="round"
     >
       {children}
     </text>

@@ -1,3 +1,4 @@
+import { HintedLabel } from "~/components/common/info-hint";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 
@@ -12,7 +13,7 @@ type StatProps = {
 };
 
 /** Cifra dentro de un panel. En un contenedor angosto el importe pasa a la
- *  derecha; en uno ancho queda debajo del nombre. */
+ *  derecha; en uno ancho, o si no caben juntos, queda debajo del nombre. */
 export function Stat({
   label,
   hint,
@@ -24,14 +25,13 @@ export function Stat({
   return (
     <div
       className={cn(
-        "flex min-h-16 items-center justify-between gap-4 px-4 py-3 @4xl:flex-col @4xl:items-start @4xl:justify-center @4xl:gap-0.5",
+        "flex min-h-16 flex-wrap items-center justify-between gap-x-4 px-4 py-3 @4xl:flex-col @4xl:flex-nowrap @4xl:items-start @4xl:justify-center @4xl:gap-0.5",
         className,
       )}
     >
-      <div className="min-w-0 @4xl:contents">
-        <dt className="text-muted-foreground text-ui flex items-center gap-0.5">
-          {label}
-          {hint}
+      <div className="min-w-24 flex-1 @4xl:contents">
+        <dt className="text-muted-foreground text-ui">
+          <HintedLabel hint={hint}>{label}</HintedLabel>
         </dt>
         {note && !isLoading ? (
           <dd className="text-muted-foreground text-xs text-pretty tabular-nums @4xl:order-last @4xl:mt-0.5">

@@ -15,7 +15,7 @@ import { TextLink } from "~/components/common/text-link";
 import type { usePeriod } from "~/components/providers/period-provider";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
-import { formatPercent, inPeriod, MONTH_NAMES } from "~/lib/format";
+import { inPeriod, MONTH_NAMES } from "~/lib/format";
 import { roundToCents } from "~/lib/income";
 import {
   type Benchmark,
@@ -29,9 +29,15 @@ type Overview = NonNullable<
   RouterOutputs["useAnalytics"]["getOverview"]["result"]
 >;
 
+/** Las columnas son de la tabla, no de cada fila: miden lo que su cifra más
+ *  larga y todas las filas quedan alineadas. La primera y la última incluyen el
+ *  relleno de la fila. */
+const TABLE_CLASS =
+  "@3xl:grid @3xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_minmax(7rem,auto)_minmax(8rem,auto)_minmax(10rem,auto)] @3xl:gap-x-4";
+
 /** En una columna angosta: nombre e importe, barra, referencia y diferencia. */
 const ROW_CLASS =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 @3xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_7rem_8rem_9rem]";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 px-4 @3xl:col-span-full @3xl:grid-cols-subgrid";
 
 /**
  * Todas las categorías contra su límite o contra el periodo anterior. Las
@@ -121,7 +127,11 @@ export function CategoryPanel({
           description="Cuando registres alguno verás aquí en qué categorías se fue."
         />
       ) : (
-        <div role="table" aria-label="Gasto por categoría">
+        <div
+          role="table"
+          aria-label="Gasto por categoría"
+          className={TABLE_CLASS}
+        >
           <div
             role="row"
             className={cn(
@@ -142,7 +152,7 @@ export function CategoryPanel({
             </span>
           </div>
 
-          <div className="divide-y border-t @3xl:border-t-0">
+          <div className="divide-y border-t @3xl:col-span-full @3xl:grid @3xl:grid-cols-subgrid @3xl:border-t-0">
             {rows.map((row) => (
               <Row
                 key={row.id}
@@ -196,7 +206,7 @@ function Row({
   benchmark: Benchmark;
   referenceName: string;
 }) {
-  const { formatAmount } = useAppSettings();
+  const { formatAmount, formatPercent } = useAppSettings();
   const { id, name, icon, color, total, count, reference, difference } = row;
 
   return (

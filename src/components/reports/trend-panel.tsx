@@ -12,7 +12,7 @@ import { Stat } from "~/components/common/stat";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import type { TrendPoint } from "~/lib/api-types";
 import type { CivilDate } from "~/lib/civil-date";
-import { formatPercent, ofPeriod } from "~/lib/format";
+import { ofPeriod } from "~/lib/format";
 import { averageSpend } from "~/lib/reports";
 
 const TrendChart = dynamic(() => import("~/components/charts/trend-chart"), {
@@ -56,7 +56,7 @@ export function TrendPanel({
   onLengthChange: (length: TrendLength) => void;
   today: CivilDate;
 }) {
-  const { cycleStartDay } = useAppSettings();
+  const { cycleStartDay, formatPercent } = useAppSettings();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const onActiveChange = useCallback(
     (index: number | null) => setActiveIndex(index),
@@ -93,7 +93,7 @@ export function TrendPanel({
       value={shown ? shown.balance : null}
       note={
         <p className="text-muted-foreground text-ui tabular-nums">
-          {shown ? describeBalance(shown) : null}
+          {shown ? describeBalance(shown, formatPercent) : null}
         </p>
       }
       stats={
@@ -180,7 +180,10 @@ export function TrendPanel({
   );
 }
 
-function describeBalance({ income, balance, isPartial }: TrendPoint) {
+function describeBalance(
+  { income, balance, isPartial }: TrendPoint,
+  formatPercent: (percent: number) => string,
+) {
   const until = isPartial ? " hasta hoy" : "";
   if (income.net <= 0) return `Sin ingresos registrados${until}`;
   if (balance < 0) return `Salió más de lo que entró${until}`;

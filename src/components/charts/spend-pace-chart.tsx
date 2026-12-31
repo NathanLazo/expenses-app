@@ -14,6 +14,7 @@ import { YAxis } from "~/components/charts/bklit/y-axis";
 import {
   ActivePoint,
   ChartCursor,
+  chartMargin,
   GRID_PROPS,
   ReferenceLabel,
   REVEAL_PROPS,
@@ -59,7 +60,19 @@ export default function SpendPaceChart({
     <AreaChart
       data={rows}
       status={isLoading ? "loading" : "ready"}
-      margin={{ top: 20, right: 8, bottom: 32, left: 48 }}
+      margin={{
+        ...chartMargin(
+          Math.max(
+            budget ?? 0,
+            ...days.map(({ actual, previous, expected }) =>
+              Math.max(actual ?? 0, previous ?? 0, expected ?? 0),
+            ),
+          ),
+          formatCompactAmount,
+        ),
+        top: 20,
+        right: 8,
+      }}
       className={cn("h-44 @2xl:h-64", className)}
       style={{ aspectRatio: "auto", touchAction: "pan-y" }}
       accessibility={{

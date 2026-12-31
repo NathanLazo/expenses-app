@@ -1,5 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from "~/components/ui/avatar";
-import { initials } from "~/lib/text";
+import { cleanText, initials } from "~/lib/text";
 import { cn } from "~/lib/utils";
 
 type MemberAvatarProps = {
@@ -8,7 +8,7 @@ type MemberAvatarProps = {
 };
 
 export const personName = (person: { name: string | null; email?: string }) =>
-  person.name?.trim() ?? person.email ?? "Alguien";
+  cleanText(person.name) ?? person.email ?? "Alguien";
 
 export function MemberAvatar({ person, className }: MemberAvatarProps) {
   return (

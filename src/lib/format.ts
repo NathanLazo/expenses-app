@@ -32,17 +32,23 @@ function safeCurrency(currency: string) {
   return /^[A-Z]{3}$/.test(currency) ? currency : DEFAULT_CURRENCY;
 }
 
+/** Decimales de un importe. Los centavos del peso colombiano no se usan, y cada
+ *  navegador decide distinto si enseñarlos: aquí sólo salen si los hay. */
+export const moneyDigits = (amount: number, currency: string) =>
+  currency === "COP" && Number.isInteger(amount) ? 0 : 2;
+
 /** Formatea un monto con el símbolo y separadores de la moneda configurada. */
 export function formatCurrency(
   amount: number,
   currency: string = DEFAULT_CURRENCY,
 ) {
   const code = safeCurrency(currency);
+  const digits = moneyDigits(amount, code);
   return new Intl.NumberFormat(localeFor(code), {
     style: "currency",
     currency: code,
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
   }).format(amount);
 }
 
@@ -113,8 +119,15 @@ export function formatLongRange(startsOn: CivilDate, endsOn: CivilDate) {
   return `${day(startsOn)} al ${day(addCivilDays(endsOn, -1))}`;
 }
 
-export function formatPercent(value: number) {
-  return `${Number(value.toFixed(value < 10 ? 1 : 0))}%`;
+/** Con un decimal sólo debajo de 10%, donde sí cambia la lectura. */
+export function formatPercent(
+  value: number,
+  currency: string = DEFAULT_CURRENCY,
+) {
+  const format = (percent: number, digits: number) =>
+    `${new Intl.NumberFormat(localeFor(currency), { maximumFractionDigits: digits }).format(percent)}%`;
+  if (value > 0 && value < 0.05) return `<${format(0.1, 1)}`;
+  return format(value, value < 10 ? 1 : 0);
 }
 
 export const MONTH_NAMES = [

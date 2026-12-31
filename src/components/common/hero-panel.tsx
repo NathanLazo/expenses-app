@@ -1,6 +1,10 @@
 import { MoneyFigure } from "~/components/common/money";
 import { Skeleton } from "~/components/ui/skeleton";
+import { useAppSettings } from "~/hooks/use-app-settings";
 import { cn } from "~/lib/utils";
+
+/** Ancho medio de un carácter de la cifra grande, en em. */
+const FIGURE_CHAR = 0.54;
 
 type HeroPanelProps = {
   /** Nombre de la región, para lectores de pantalla. */
@@ -36,13 +40,14 @@ export function HeroPanel({
   stats,
   isWide,
 }: HeroPanelProps) {
+  const { formatAmount } = useAppSettings();
   const isLoading = value === null;
 
   return (
     <section
       aria-label={label}
       className={cn(
-        "surface grid overflow-hidden",
+        "surface grid grid-cols-[minmax(0,1fr)] overflow-hidden",
         !isWide && "@4xl:grid-cols-[minmax(0,1fr)_16rem]",
       )}
     >
@@ -59,7 +64,13 @@ export function HeroPanel({
           {isLoading ? (
             <Skeleton className="my-1 h-11 w-56" />
           ) : (
-            <p className="text-hero -ml-0.5 font-medium tracking-tight">
+            <p
+              className="text-hero -ml-0.5 font-medium tracking-tight"
+              // Diez cifras no caben en un teléfono angosto: se achican.
+              style={{
+                fontSize: `min(var(--text-hero), (100cqi - 2.25rem) / ${formatAmount(value).length * FIGURE_CHAR})`,
+              }}
+            >
               <MoneyFigure value={value} />
             </p>
           )}

@@ -21,7 +21,6 @@ import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { createHref } from "~/hooks/use-create-param";
 import { useSettled } from "~/hooks/use-settled";
-import { formatPercent } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
 
@@ -76,7 +75,7 @@ function DashboardView({
   hasFailed?: boolean;
   onRetry?: () => void;
 }) {
-  const { formatAmount } = useAppSettings();
+  const { formatAmount, formatPercent } = useAppSettings();
   const { canWrite } = useWorkspace();
   const { openCreate } = useExpenseDialog();
 

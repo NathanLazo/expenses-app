@@ -10,6 +10,7 @@ import { YAxis } from "~/components/charts/bklit/y-axis";
 import {
   ActivePoint,
   ChartCursor,
+  chartMargin,
   ColumnBands,
   GRID_PROPS,
   REVEAL_PROPS,
@@ -79,7 +80,10 @@ export default function IncomeChart({
         stackGap={2}
         barGap={0.4}
         aspectRatio="auto"
-        margin={{ top: 16, right: 16, bottom: 32, left: 48 }}
+        margin={chartMargin(
+          Math.max(average ?? 0, ...cycles.map(({ net }) => net)),
+          formatCompactAmount,
+        )}
         className={cn("h-44 touch-pan-y @2xl:h-56", className)}
         accessibility={{
           label: "Ingresos netos por periodo",

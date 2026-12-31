@@ -205,7 +205,7 @@ function ExpensesView({
           <section
             aria-label="Lista de gastos"
             aria-busy={isStale}
-            className="surface flex flex-1 flex-col overflow-clip"
+            className="surface flex flex-col overflow-clip"
           >
             <ListToolbar
               searchLabel="Buscar en los gastos del periodo"

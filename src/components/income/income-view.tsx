@@ -279,7 +279,7 @@ function IncomeView({
           <section
             aria-label="Lista de ingresos"
             aria-busy={isStale}
-            className="surface flex flex-1 flex-col overflow-clip"
+            className="surface flex flex-col overflow-clip"
           >
             <ListToolbar
               searchLabel="Buscar en los ingresos del periodo"

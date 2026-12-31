@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { localeFor } from "~/lib/format";
+import { localeFor, moneyDigits } from "~/lib/format";
 import { roundToCents } from "~/lib/income";
 
 /** Tope de los importes: más que esto es un dedazo. */
@@ -44,16 +44,17 @@ export function parseAmount(text: string, currency: string): number | null {
 }
 
 /** El importe como se escribiría en el campo, sin el signo de la moneda. */
-export const amountToText = (
+export function amountToText(
   amount: number | null | undefined,
   currency: string,
-) =>
-  amount === null || amount === undefined
-    ? ""
-    : new Intl.NumberFormat(localeFor(currency), {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }).format(amount);
+) {
+  if (amount === null || amount === undefined) return "";
+  const digits = moneyDigits(amount, currency);
+  return new Intl.NumberFormat(localeFor(currency), {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(amount);
+}
 
 /** Campo de importe para un formulario. Se guarda como texto y se lee con
  *  `parseAmount` al enviar. */

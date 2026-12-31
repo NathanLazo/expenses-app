@@ -26,10 +26,16 @@ import { roundToCents } from "~/lib/income";
 import { summarizeLimits } from "~/lib/reports";
 import { cn } from "~/lib/utils";
 
+/** Las columnas son de la tabla, no de cada fila: miden lo que su cifra más
+ *  larga y todas las filas quedan alineadas. La primera y la última incluyen el
+ *  relleno de la fila. */
+const TABLE_CLASS =
+  "@3xl:grid @3xl:grid-cols-[3rem_minmax(0,11rem)_minmax(0,1fr)_minmax(7rem,auto)_minmax(8.5rem,auto)_minmax(9rem,auto)_2.5rem] @3xl:gap-x-4 @5xl:grid-cols-[3rem_minmax(0,11rem)_minmax(0,1fr)_minmax(7rem,auto)_minmax(7rem,auto)_minmax(8.5rem,auto)_minmax(9rem,auto)_2.5rem]";
+
 /** Angosta: icono, nombre, gastado y acciones, con la barra debajo. Ancha: cada
  *  dato en su columna, y el límite se escribe ahí mismo. */
 const COLUMNS =
-  "grid grid-cols-[2rem_minmax(0,1fr)_auto_1.5rem] gap-x-3 px-4 @3xl:grid-cols-[2rem_minmax(0,11rem)_minmax(0,1fr)_7rem_8.5rem_9rem_1.5rem] @3xl:gap-x-4 @5xl:grid-cols-[2rem_minmax(0,11rem)_minmax(0,1fr)_7rem_7rem_8.5rem_9rem_1.5rem]";
+  "grid grid-cols-[2rem_minmax(0,1fr)_auto_1.5rem] gap-x-3 px-4 @3xl:col-span-full @3xl:grid-cols-subgrid @3xl:gap-x-4";
 
 export type CategoryActions = {
   onEdit: (category: CategoryWithStats) => void;
@@ -51,7 +57,12 @@ export function CategoryList({
   activeId: string | null;
 } & CategoryActions) {
   return (
-    <div role="table" aria-label="Categorías" aria-busy={!categories}>
+    <div
+      role="table"
+      aria-label="Categorías"
+      aria-busy={!categories}
+      className={TABLE_CLASS}
+    >
       <div
         role="row"
         className={cn(
@@ -96,7 +107,9 @@ export function CategoryList({
           {...actions}
         />
       ) : (
-        <RowsSkeleton rows={8} />
+        <div className="@3xl:col-span-full">
+          <RowsSkeleton rows={8} />
+        </div>
       )}
     </div>
   );
@@ -123,7 +136,7 @@ function CategoryRows({
 
   return (
     <>
-      <div className="divide-y">
+      <div className="divide-y @3xl:col-span-full @3xl:grid @3xl:grid-cols-subgrid">
         {categories.map((category) => (
           <CategoryRow
             key={category.id}
@@ -165,7 +178,9 @@ function CategoryRows({
         </span>
         <span
           role="cell"
-          className="hidden pr-3 text-right tabular-nums @3xl:block"
+          // La suma es el número más largo de la columna: con el mismo relleno que
+          // el campo, cualquier límite cabe entero en el suyo.
+          className="hidden pr-3 pl-8 text-right tabular-nums @3xl:block"
         >
           {formatAmount(assigned)}
         </span>
@@ -189,6 +204,7 @@ function CategoryRow({
   isActive: boolean;
 } & CategoryActions) {
   const { formatAmount } = useAppSettings();
+  const formatShort = useShortAmount();
   const { canWrite } = useWorkspace();
   const { id, name, description, icon, color, spent, spentCount, budget } =
     category;
@@ -207,20 +223,15 @@ function CategoryRow({
         icon={icon}
         color={color}
         size="sm"
-        className="row-span-2 self-start @3xl:row-span-1 @3xl:self-center"
+        className="row-span-3 self-start @3xl:row-span-1 @3xl:self-center"
       />
       <div role="rowheader" className="min-w-0">
         <RowTitle onOpen={canWrite ? () => onEdit(category) : undefined}>
           {name}
         </RowTitle>
-        <p className="text-muted-foreground truncate text-xs tabular-nums">
-          <span className="@3xl:hidden">
-            {budget === null ? "Sin límite" : `Límite ${formatAmount(budget)}`}
-          </span>
-          <span className="hidden @3xl:inline">
-            {spentCount === 1 ? "1 gasto" : `${spentCount} gastos`}
-            {description ? ` · ${description}` : null}
-          </span>
+        <p className="text-muted-foreground hidden truncate text-xs tabular-nums @3xl:block">
+          {spentCount === 1 ? "1 gasto" : `${spentCount} gastos`}
+          {description ? ` · ${description}` : null}
         </p>
       </div>
 
@@ -237,9 +248,18 @@ function CategoryRow({
         />
       </div>
 
-      <div role="cell" className="text-right tabular-nums">
-        <span className="text-ui block font-medium">{formatAmount(spent)}</span>
-        <Difference category={category} className="block text-xs @3xl:hidden" />
+      <div
+        role="cell"
+        className="order-last col-span-2 col-start-2 flex flex-wrap justify-between gap-x-2 text-xs whitespace-nowrap @3xl:hidden"
+      >
+        <span className="text-muted-foreground tabular-nums">
+          {budget === null ? "Sin límite" : `Límite ${formatShort(budget)}`}
+        </span>
+        <Difference isShort category={category} />
+      </div>
+
+      <div role="cell" className="text-ui text-right font-medium tabular-nums">
+        {formatAmount(spent)}
       </div>
 
       <div
@@ -271,7 +291,7 @@ function CategoryRow({
 
       <div
         role="cell"
-        className="row-span-2 self-start @3xl:row-span-1 @3xl:self-center"
+        className="row-span-3 self-start @3xl:row-span-1 @3xl:self-center"
       >
         <RowMenu title={name}>
           {canWrite ? (
@@ -327,7 +347,7 @@ function LimitCells({
           aria-describedby={error ? errorId : undefined}
           data-limit
           placeholder="Sin límite"
-          className="h-8 pr-3 [&_input]:text-right"
+          className="h-8 pr-3 [&_input]:w-0 [&_input]:grow [&_input]:text-right"
           value={text ?? amountToText(budget, currency)}
           onValueChange={(next) => change(id, next)}
           onFocus={() => start(id)}
@@ -367,16 +387,28 @@ function focusNextLimit(current: HTMLInputElement) {
   next.select();
 }
 
+/** En una columna angosta, un dato de apoyo de seis cifras se abrevia: el exacto
+ *  está al abrir la categoría. */
+function useShortAmount() {
+  const { formatAmount, formatCompactAmount } = useAppSettings();
+  return (amount: number) =>
+    amount < 100_000 ? formatAmount(amount) : formatCompactAmount(amount);
+}
+
 function Difference({
   category: { budget, spent },
+  isShort,
   className,
 }: {
   category: CategoryWithStats;
+  isShort?: boolean;
   className?: string;
 }) {
   const { formatAmount } = useAppSettings();
+  const formatShort = useShortAmount();
   if (budget === null) return null;
 
+  const format = isShort ? formatShort : formatAmount;
   const left = roundToCents(budget - spent);
   return (
     <span
@@ -387,10 +419,10 @@ function Difference({
       )}
     >
       {left < 0
-        ? `${formatAmount(-left)} de más`
+        ? `${format(-left)} de más`
         : left === 0
           ? "Justo en el límite"
-          : `Quedan ${formatAmount(left)}`}
+          : `Quedan ${format(left)}`}
     </span>
   );
 }

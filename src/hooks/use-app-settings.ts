@@ -6,6 +6,7 @@ import {
   DEFAULT_CURRENCY,
   formatCompactCurrency,
   formatCurrency,
+  formatPercent as formatPercentIn,
 } from "~/lib/format";
 import { api } from "~/trpc/react";
 
@@ -31,6 +32,11 @@ export function useAppSettings() {
     [currency],
   );
 
+  const formatPercent = useCallback(
+    (percent: number) => formatPercentIn(percent, currency),
+    [currency],
+  );
+
   return {
     settings,
     isLoading,
@@ -40,5 +46,6 @@ export function useAppSettings() {
     monthlyBudget: settings?.monthlyBudget ?? null,
     formatAmount,
     formatCompactAmount,
+    formatPercent,
   };
 }

@@ -10,7 +10,7 @@ import { MoneyFigure } from "~/components/common/money";
 import { Stat } from "~/components/common/stat";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import type { CivilDate } from "~/lib/civil-date";
-import { formatPercent, ofPeriod } from "~/lib/format";
+import { ofPeriod } from "~/lib/format";
 import { averageIncome, type IncomeCycle } from "~/lib/reports";
 import { capitalize } from "~/lib/text";
 
@@ -42,7 +42,7 @@ export function IncomeHistoryPanel({
   control?: React.ReactNode;
   today: CivilDate;
 }) {
-  const { cycleStartDay, formatAmount } = useAppSettings();
+  const { cycleStartDay, formatAmount, formatPercent } = useAppSettings();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const onActiveChange = useCallback(
     (index: number | null) => setActiveIndex(index),
@@ -68,7 +68,12 @@ export function IncomeHistoryPanel({
       value={shown ? shown.net : null}
       note={
         <p className="text-muted-foreground text-ui tabular-nums">
-          {shown ? describeCycle(shown, usual?.amount) : null}
+          {shown
+            ? describeCycle(
+                shown,
+                usual && formatPercent((shown.net / usual.amount) * 100),
+              )
+            : null}
         </p>
       }
       stats={
@@ -226,12 +231,14 @@ function HistoryStats({
   );
 }
 
-function describeCycle({ count, net, isPartial }: IncomeCycle, usual?: number) {
+function describeCycle(
+  { count, isPartial }: IncomeCycle,
+  /** Ya con formato; vacío si no hay contra qué comparar. */
+  ofUsual?: string | null,
+) {
   const until = isPartial ? " hasta hoy" : "";
   if (count === 0) return `Sin ingresos registrados${until}`;
 
   const total = `${count === 1 ? "1 ingreso" : `${count} ingresos`}${until}`;
-  return usual
-    ? `${total}, ${formatPercent((net / usual) * 100)} del promedio`
-    : total;
+  return ofUsual ? `${total}, ${ofUsual} del promedio` : total;
 }

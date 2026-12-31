@@ -44,12 +44,10 @@ export function BarRow({
     <>
       <CategoryIcon icon={icon} color={color} size="sm" />
       <span className="min-w-0 space-y-1.5">
-        <span className="text-ui block truncate font-medium">
-          {name}
+        <span className="text-ui flex gap-1">
+          <span className="truncate font-medium">{name}</span>
           {detail ? (
-            <span className="text-muted-foreground font-normal">
-              {` ${detail}`}
-            </span>
+            <span className="text-muted-foreground shrink-0">{detail}</span>
           ) : null}
         </span>
         <Bullet

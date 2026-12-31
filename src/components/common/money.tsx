@@ -3,7 +3,7 @@
 import NumberFlow from "@number-flow/react";
 
 import { useAppSettings } from "~/hooks/use-app-settings";
-import { localeFor } from "~/lib/format";
+import { localeFor, moneyDigits } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
 type MoneyProps = {
@@ -22,12 +22,19 @@ export function RollingMoney({
 }: MoneyProps) {
   const settings = useAppSettings();
   const currency = ownCurrency ?? settings.currency;
+  // El precio del plan puede venir en una moneda sin decimales.
+  const digits = ownCurrency ? undefined : moneyDigits(value, currency);
 
   return (
     <NumberFlow
       value={value}
       locales={localeFor(currency)}
-      format={{ style: "currency", currency }}
+      format={{
+        style: "currency",
+        currency,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      }}
       transformTiming={{
         duration: 450,
         easing: "cubic-bezier(0.23, 1, 0.32, 1)",

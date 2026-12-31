@@ -12,7 +12,6 @@ import { Button } from "~/components/ui/button";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { createHref } from "~/hooks/use-create-param";
-import { formatPercent } from "~/lib/format";
 import { clientLook, NO_CLIENT } from "~/lib/income";
 import type { RouterOutputs } from "~/trpc/react";
 
@@ -30,7 +29,7 @@ export function IncomePanel({
   /** "en diciembre" */
   where: string;
 }) {
-  const { formatAmount } = useAppSettings();
+  const { formatAmount, formatPercent } = useAppSettings();
   const { canWrite } = useWorkspace();
   const clients = income?.clients ?? [];
   const scale = Math.max(...clients.map(({ net }) => net), 1);

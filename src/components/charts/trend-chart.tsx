@@ -11,6 +11,7 @@ import {
   ActivePoint,
   BAR_PROPS,
   ChartCursor,
+  chartMargin,
   ColumnBands,
   GRID_PROPS,
   REVEAL_PROPS,
@@ -75,7 +76,15 @@ export default function TrendChart({
         // Con pocos periodos, más aire: una barra gruesa no dice más.
         barGap={cycles.length > 6 ? 0.36 : 0.6}
         aspectRatio="auto"
-        margin={{ top: 16, right: 16, bottom: 32, left: 48 }}
+        margin={chartMargin(
+          Math.max(
+            average ?? 0,
+            ...cycles.map(({ income, expenses }) =>
+              Math.max(income.net, expenses.total),
+            ),
+          ),
+          formatCompactAmount,
+        )}
         className={cn("h-44 touch-pan-y @2xl:h-64", className)}
         accessibility={{
           label: "Ingresos y gastos por periodo",

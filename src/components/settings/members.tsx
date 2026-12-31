@@ -5,6 +5,7 @@ import { useState } from "react";
 
 import { ConfirmDialog } from "~/components/common/confirm-dialog";
 import { CopyButton } from "~/components/common/copy-button";
+import { EmailText } from "~/components/common/email-text";
 import { ErrorState } from "~/components/common/error-state";
 import { MemberAvatar, personName } from "~/components/common/member-avatar";
 import { Panel } from "~/components/common/panel";
@@ -153,19 +154,23 @@ function MemberRow({
     <li className={ROW_CLASS}>
       <MemberAvatar person={member} className="size-8" />
       <div className="min-w-0 flex-1">
-        <p className="text-ui truncate font-medium">
-          {name}
+        <p className="text-ui flex gap-1">
+          <span className="line-clamp-2 font-medium wrap-anywhere">{name}</span>
           {member.isYou ? (
-            <span className="text-muted-foreground font-normal"> (tú)</span>
+            <span className="text-muted-foreground shrink-0">(tú)</span>
           ) : null}
         </p>
-        {member.name ? (
-          <p className="text-muted-foreground truncate text-xs">
-            {member.email}
-          </p>
-        ) : null}
+        <p className="text-muted-foreground line-clamp-2 text-xs">
+          <span className="@md:hidden">{ROLE_LABELS[member.role]}</span>
+          {member.name ? (
+            <>
+              <span className="@md:hidden">, </span>
+              <EmailText>{member.email}</EmailText>
+            </>
+          ) : null}
+        </p>
       </div>
-      <p className="text-muted-foreground text-ui shrink-0">
+      <p className="text-muted-foreground text-ui hidden shrink-0 @md:block">
         {ROLE_LABELS[member.role]}
       </p>
       {canRemove ? (
@@ -251,7 +256,9 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
         <Mail className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-ui truncate font-medium">{email}</p>
+        <p className="text-ui font-medium">
+          <EmailText>{email}</EmailText>
+        </p>
         <p className="text-muted-foreground truncate text-xs">
           {ROLE_LABELS[role]},{" "}
           {isExpired

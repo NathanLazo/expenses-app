@@ -9,7 +9,6 @@ import { TextLink } from "~/components/common/text-link";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import type { CategoryWithStats } from "~/lib/api-types";
-import { formatPercent } from "~/lib/format";
 import { roundToCents } from "~/lib/income";
 import { summarizeLimits } from "~/lib/reports";
 import { listNames } from "~/lib/text";
@@ -30,7 +29,7 @@ export function LimitsPanel({
   editingId: string | null;
   onHover: (id: string | null) => void;
 }) {
-  const { monthlyBudget, formatAmount } = useAppSettings();
+  const { monthlyBudget, formatAmount, formatPercent } = useAppSettings();
 
   const isLoading = categories === null;
   const { limited, assigned, over, unlimited, spent } = summarizeLimits(

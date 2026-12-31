@@ -20,10 +20,17 @@ export function listNames(names: readonly string[]) {
     : CONJUNCTION.format(names);
 }
 
-/** Iniciales para un avatar sin foto. */
+const NAME_SUFFIX = /^(jr|sr|ii|iii|iv)\.?$/i;
+
+/** Iniciales para un avatar sin foto. Toma letras completas, con sus acentos: un
+ *  emoji o un signo no son inicial, y "III" no es un apellido. */
 export function initials(value: string) {
-  const words = value.trim().split(/\s+/);
-  const letters =
-    words.length > 1 ? [words[0]?.[0], words.at(-1)?.[0]] : [words[0]?.[0]];
-  return letters.join("").toUpperCase() || "?";
+  const letters = value
+    .split(/\s+/)
+    .filter((word, index) => index === 0 || !NAME_SUFFIX.test(word))
+    .flatMap((word) => /[\p{L}\p{N}]\p{M}*/u.exec(word)?.[0] ?? []);
+  const [first, last] = [letters[0], letters.at(-1)];
+  return (
+    letters.length > 1 ? `${first}${last}` : (first ?? "?")
+  ).toUpperCase();
 }
