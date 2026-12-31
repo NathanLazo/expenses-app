@@ -33,7 +33,9 @@ export function useDraft(
     error,
     value: draft ?? saved,
     onValueChange: (text: string) => {
-      setDraft(text);
+      // Igual a lo guardado no es un cambio: si otra persona lo actualiza, el
+      // campo tiene que enseñar lo nuevo.
+      setDraft(text === saved ? null : text);
       setError(null);
     },
     onBlur: flush,

@@ -9,8 +9,9 @@ import { CategoryIcon } from "~/components/common/category-icon";
 import { EmptyState } from "~/components/common/empty-state";
 import { InfoHint } from "~/components/common/info-hint";
 import { Panel } from "~/components/common/panel";
-import { SegmentedControl } from "~/components/common/segmented-control";
 import { RowsSkeleton } from "~/components/common/list-row";
+import { SegmentedControl } from "~/components/common/segmented-control";
+import { TextLink } from "~/components/common/text-link";
 import type { usePeriod } from "~/components/providers/period-provider";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
@@ -356,12 +357,7 @@ function Summary({
       <>
         <span>Ninguna categoría tiene límite.</span>
         {canWrite ? (
-          <Link
-            href="/categories"
-            className="text-foreground decoration-border hover:decoration-foreground focus-visible:ring-ring/50 rounded-sm font-medium underline underline-offset-4 transition-colors duration-150 outline-none focus-visible:ring-[3px]"
-          >
-            Definir límites
-          </Link>
+          <TextLink href="/categories">Definir límites</TextLink>
         ) : null}
       </>
     );

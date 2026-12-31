@@ -5,11 +5,12 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import { CategoryIcon } from "~/components/common/category-icon";
 import { AddFieldButton } from "~/components/forms/add-field-button";
-import { ColorPicker } from "~/components/forms/color-picker";
 import { FormFooter } from "~/components/forms/form-footer";
-import { IconPicker } from "~/components/forms/icon-picker";
+import {
+  IdentityFields,
+  identitySchema,
+} from "~/components/forms/identity-fields";
 import {
   Form,
   FormControl,
@@ -18,7 +19,6 @@ import {
   FormLabel,
   FormMessage,
 } from "~/components/ui/form";
-import { Input } from "~/components/ui/input";
 import { ModalBody } from "~/components/ui/responsive-modal";
 import { Textarea } from "~/components/ui/textarea";
 import type { ClientWithTotals } from "~/lib/api-types";
@@ -26,13 +26,7 @@ import type { ClientWithTotals } from "~/lib/api-types";
 const CLIENT_ICONS = ["💼", "🏢", "🧑‍💻", "🏬", "🌐", "📐", "🎬", "🛠️"];
 
 const clientSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "Escribe un nombre")
-    .max(60, "Máximo 60 caracteres"),
-  icon: z.string(),
-  color: z.string(),
+  ...identitySchema(60),
   notes: z.string().trim().max(200, "Máximo 200 caracteres"),
 });
 
@@ -70,66 +64,10 @@ export function ClientForm({
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <ModalBody>
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Nombre</FormLabel>
-                <div className="flex items-center gap-3">
-                  <CategoryIcon
-                    icon={form.watch("icon")}
-                    color={form.watch("color")}
-                  />
-                  <FormControl>
-                    <Input
-                      {...field}
-                      autoFocus={!client}
-                      autoComplete="off"
-                      placeholder="Estudio Marea"
-                    />
-                  </FormControl>
-                </div>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="icon"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel id="cliente-icono" htmlFor={undefined}>
-                  Icono
-                </FormLabel>
-                <FormControl>
-                  <IconPicker
-                    aria-labelledby="cliente-icono"
-                    options={CLIENT_ICONS}
-                    value={field.value}
-                    onValueChange={field.onChange}
-                  />
-                </FormControl>
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="color"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel id="cliente-color" htmlFor={undefined}>
-                  Color
-                </FormLabel>
-                <FormControl>
-                  <ColorPicker
-                    aria-labelledby="cliente-color"
-                    value={field.value}
-                    onValueChange={field.onChange}
-                  />
-                </FormControl>
-              </FormItem>
-            )}
+          <IdentityFields
+            icons={CLIENT_ICONS}
+            placeholder="Estudio Marea"
+            autoFocus={!client}
           />
           {hasNotes ? (
             <FormField

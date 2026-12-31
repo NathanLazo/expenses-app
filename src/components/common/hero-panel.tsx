@@ -17,6 +17,8 @@ type HeroPanelProps = {
   children: React.ReactNode;
   /** Tres `<Stat>`. */
   stats: React.ReactNode;
+  /** La gráfica es baja: ocupa todo el ancho y los datos van debajo. */
+  isWide?: boolean;
 };
 
 /**
@@ -32,13 +34,17 @@ export function HeroPanel({
   note,
   children,
   stats,
+  isWide,
 }: HeroPanelProps) {
   const isLoading = value === null;
 
   return (
     <section
       aria-label={label}
-      className="surface grid overflow-hidden @4xl:grid-cols-[minmax(0,1fr)_16rem]"
+      className={cn(
+        "surface grid overflow-hidden",
+        !isWide && "@4xl:grid-cols-[minmax(0,1fr)_16rem]",
+      )}
     >
       <div className="flex min-w-0 flex-col overflow-clip pt-4">
         <div className="space-y-1 px-4">
@@ -69,7 +75,14 @@ export function HeroPanel({
         </div>
       </div>
 
-      <dl className="divide-y border-t @4xl:grid @4xl:grid-rows-3 @4xl:border-t-0 @4xl:border-l">
+      <dl
+        className={cn(
+          "divide-y border-t @4xl:grid",
+          isWide
+            ? "@4xl:grid-cols-3 @4xl:divide-x @4xl:divide-y-0"
+            : "@4xl:grid-rows-3 @4xl:border-t-0 @4xl:border-l",
+        )}
+      >
         {stats}
       </dl>
     </section>

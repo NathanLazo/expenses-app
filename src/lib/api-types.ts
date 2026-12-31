@@ -25,6 +25,11 @@ export type IncomeHistory = NonNullable<
   RouterOutputs["useAnalytics"]["getIncomeHistory"]["result"]
 >;
 
+/** Lo gastado por ciclo y categoría. */
+export type CategoryHistory = NonNullable<
+  RouterOutputs["useAnalytics"]["getCategoryHistory"]["result"]
+>;
+
 /** Categoría con el conteo de gastos y los del mes en curso. */
 export type CategoryWithStats = NonNullable<
   RouterOutputs["useCategories"]["getAll"]["result"]

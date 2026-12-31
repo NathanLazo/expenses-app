@@ -1,0 +1,142 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { toast } from "sonner";
+
+import {
+  CategoryForm,
+  type CategorySubmitValues,
+} from "~/components/categories/category-form";
+import { DeleteCategoryDialog } from "~/components/categories/delete-category-dialog";
+import { ResponsiveModal } from "~/components/ui/responsive-modal";
+import { useWorkspace } from "~/components/workspace/workspace-provider";
+import { withToasts } from "~/lib/api-errors";
+import type { CategoryHistory, CategoryWithStats } from "~/lib/api-types";
+import { freshColor } from "~/lib/colors";
+import { spentInCycle } from "~/lib/reports";
+import { api } from "~/trpc/react";
+
+/** Alta, edición y borrado de categorías. Devuelve los diálogos ya armados para
+ *  que la pantalla los ponga una sola vez. */
+export function useCategoryDialogs({
+  categories,
+  history,
+  averages,
+}: {
+  categories: CategoryWithStats[];
+  history: CategoryHistory;
+  averages: ReadonlyMap<string, number>;
+}) {
+  const { canWrite } = useWorkspace();
+  // Se conservan al cerrar, para que el contenido no cambie durante la salida.
+  const [form, setForm] = useState<{
+    session: number;
+    category?: CategoryWithStats;
+  }>({ session: 0 });
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [deletion, setDeletion] = useState<{
+    session: number;
+    category?: CategoryWithStats;
+  }>({ session: 0 });
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+
+  const closeForm = () => setIsFormOpen(false);
+
+  const create = api.useCategories.create.useMutation(
+    withToasts({
+      success: "Categoría creada",
+      error: "No se pudo crear la categoría",
+      onDone: closeForm,
+    }),
+  );
+  const update = api.useCategories.update.useMutation(
+    withToasts({
+      success: "Categoría actualizada",
+      error: "No se pudo actualizar la categoría",
+      onDone: closeForm,
+    }),
+  );
+  const remove = api.useCategories.delete.useMutation(
+    withToasts({
+      success: "Categoría eliminada",
+      error: "No se pudo eliminar la categoría",
+      onDone: () => {
+        setIsDeleteOpen(false);
+        closeForm();
+      },
+    }),
+  );
+
+  const open = useCallback(
+    (category?: CategoryWithStats) => {
+      if (!canWrite) {
+        toast.error("El espacio está en modo lectura");
+        return;
+      }
+      setForm(({ session }) => ({ category, session: session + 1 }));
+      setIsFormOpen(true);
+    },
+    [canWrite],
+  );
+
+  const requestDelete = useCallback((category: CategoryWithStats) => {
+    setDeletion(({ session }) => ({ category, session: session + 1 }));
+    setIsDeleteOpen(true);
+  }, []);
+
+  const { category } = form;
+  const deleting = deletion.category;
+  const handleSubmit = (values: CategorySubmitValues) =>
+    category
+      ? update.mutate({ id: category.id, ...values })
+      : create.mutate(values);
+
+  const dialogs = (
+    <>
+      <ResponsiveModal
+        open={isFormOpen}
+        onOpenChange={setIsFormOpen}
+        title={category ? "Editar categoría" : "Nueva categoría"}
+      >
+        <CategoryForm
+          key={form.session}
+          category={category}
+          color={freshColor(categories)}
+          cycles={
+            category
+              ? history.map((cycle) => ({
+                  month: cycle.month,
+                  label: cycle.label,
+                  total: spentInCycle(cycle, category.id),
+                }))
+              : []
+          }
+          average={(category && averages.get(category.id)) ?? 0}
+          onSubmit={handleSubmit}
+          onCancel={closeForm}
+          onDelete={category ? () => requestDelete(category) : undefined}
+          isPending={create.isPending || update.isPending}
+        />
+      </ResponsiveModal>
+
+      {deleting ? (
+        <DeleteCategoryDialog
+          key={deletion.session}
+          open={isDeleteOpen}
+          onOpenChange={setIsDeleteOpen}
+          category={deleting}
+          others={categories.filter(({ id }) => id !== deleting.id)}
+          isPending={remove.isPending}
+          onConfirm={(moveTo) => remove.mutate({ id: deleting.id, moveTo })}
+        />
+      ) : null}
+    </>
+  );
+
+  return {
+    dialogs,
+    openCreate: useCallback(() => open(), [open]),
+    openEdit: open,
+    requestDelete,
+  };
+}

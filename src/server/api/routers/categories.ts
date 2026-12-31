@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { roundToCents } from "~/lib/income";
 import { cleanText } from "~/lib/text";
 import { DomainError, respond } from "~/server/api/contract";
 import { periodInput, resolvePeriod } from "~/server/api/period";
@@ -9,6 +10,7 @@ import {
   writeProcedure,
 } from "~/server/api/trpc";
 import { deleteReceipts } from "~/server/blob";
+import { requireCategory } from "~/server/ledger/access";
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const icon = z.string().min(1).max(16);
@@ -60,7 +62,7 @@ export const useCategories = createTRPCRouter({
             const group = byCategory.get(category.id);
             return {
               ...category,
-              spent: group?._sum.amount ?? 0,
+              spent: roundToCents(group?._sum.amount ?? 0),
               spentCount: group?._count._all ?? 0,
             };
           });
@@ -126,7 +128,14 @@ export const useCategories = createTRPCRouter({
     ),
 
   delete: writeProcedure
-    .input(z.object({ id: z.string() }))
+    .input(
+      z.object({
+        id: z.string(),
+        /** Categoría que se queda con sus gastos y suscripciones. Sin ella, los
+         *  gastos se borran también. */
+        moveTo: z.string().optional(),
+      }),
+    )
     .mutation(({ input, ctx }) =>
       respond(
         {
@@ -136,6 +145,24 @@ export const useCategories = createTRPCRouter({
         async () => {
           const { workspaceId } = ctx.viewer;
           const scope = { categoryId: input.id, workspaceId };
+
+          if (input.moveTo !== undefined) {
+            if (input.moveTo === input.id) {
+              throw new DomainError(
+                "VALIDATION_ERROR",
+                "Elige una categoría distinta a la que vas a eliminar",
+              );
+            }
+            await requireCategory(ctx.db, workspaceId, input.moveTo);
+
+            const data = { categoryId: input.moveTo };
+            const [, , moved] = await ctx.db.$transaction([
+              ctx.db.expense.updateMany({ where: scope, data }),
+              ctx.db.recurringExpense.updateMany({ where: scope, data }),
+              ctx.db.category.delete({ where: { id: input.id, workspaceId } }),
+            ]);
+            return moved;
+          }
 
           const recurring = await ctx.db.recurringExpense.count({
             where: scope,

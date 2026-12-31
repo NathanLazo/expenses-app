@@ -1,4 +1,8 @@
-import type { IncomeHistory, TrendPoint } from "~/lib/api-types";
+import type {
+  CategoryHistory,
+  IncomeHistory,
+  TrendPoint,
+} from "~/lib/api-types";
 import {
   addCivilDays,
   type CivilDate,
@@ -116,6 +120,59 @@ export function compareCategories(
     })
     .filter(({ total, reference }) => total > 0 || (reference ?? 0) > 0);
 }
+
+const sum = (values: number[]) =>
+  roundToCents(values.reduce((total, value) => total + value, 0));
+
+/** Cuánto suman los límites y cómo van contra lo gastado. */
+export function summarizeLimits<
+  T extends { budget: number | null; spent: number },
+>(categories: readonly T[]) {
+  const limited = categories.flatMap((category) =>
+    category.budget ? [{ ...category, limit: category.budget }] : [],
+  );
+  const unlimited = categories.filter(({ budget }) => !budget);
+
+  return {
+    limited,
+    unlimited,
+    assigned: sum(limited.map(({ limit }) => limit)),
+    over: limited.filter(({ spent, limit }) => spent > limit),
+    spent: {
+      limited: sum(limited.map(({ spent }) => spent)),
+      unlimited: sum(unlimited.map(({ spent }) => spent)),
+    },
+  };
+}
+
+/** Periodos con los que se calcula lo que se suele gastar. */
+export const CATEGORY_PERIODS = 6;
+
+/** Lo que se gasta en cada categoría en un ciclo normal. Todas se dividen entre
+ *  los mismos ciclos, así que juntas dan el promedio general. */
+export function averageByCategory(history: CategoryHistory) {
+  const ids = new Set(
+    history.flatMap(({ categories }) =>
+      categories.map(({ categoryId }) => categoryId),
+    ),
+  );
+  const averages = new Map<string, number>();
+  for (const id of ids) {
+    const average = averagePerCycle(
+      history,
+      ({ categories }) => categories.length > 0,
+      (cycle) => spentInCycle(cycle, id),
+    );
+    if (average) averages.set(id, average.amount);
+  }
+  return averages;
+}
+
+export const spentInCycle = (
+  { categories }: CategoryHistory[number],
+  categoryId: string,
+) =>
+  categories.find((category) => category.categoryId === categoryId)?.total ?? 0;
 
 /* ---------------------------------------------------------------- por día */
 

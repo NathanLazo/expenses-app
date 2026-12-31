@@ -194,59 +194,6 @@ export function normalizeCycleStartDay(cycleStartDay: number) {
   return Math.min(Math.max(Math.trunc(cycleStartDay) || 1, 1), 28);
 }
 
-function withCycleMetrics(start: Date, end: Date, reference: Date) {
-  const totalDays = Math.round((end.getTime() - start.getTime()) / MS_PER_DAY);
-  const daysLeft = Math.min(
-    totalDays,
-    Math.max(0, Math.ceil((end.getTime() - reference.getTime()) / MS_PER_DAY)),
-  );
-
-  return { start, end, totalDays, daysLeft, daysElapsed: totalDays - daysLeft };
-}
-
-/**
- * Ciclo que arranca en el día de corte del mes indicado (el "ancla").
- * Con cycleStartDay = 1 coincide exactamente con el mes calendario.
- */
-export function getCycleRangeForAnchor(
-  cycleStartDay: number,
-  anchorMonth: number,
-  anchorYear: number,
-  reference = new Date(),
-) {
-  const day = normalizeCycleStartDay(cycleStartDay);
-  const start = new Date(anchorYear, anchorMonth, day, 0, 0, 0, 0);
-  const end = new Date(anchorYear, anchorMonth + 1, day, 0, 0, 0, 0);
-
-  return withCycleMetrics(start, end, reference);
-}
-
-/**
- * Mes/año en el que arrancó el ciclo que contiene a `reference`. Si todavía no
- * se alcanza el día de corte, el ciclo vigente empezó el mes anterior.
- */
-export function getCycleAnchor(cycleStartDay: number, reference = new Date()) {
-  const day = normalizeCycleStartDay(cycleStartDay);
-  const anchor = new Date(reference.getFullYear(), reference.getMonth(), 1);
-
-  if (reference.getDate() < day) {
-    anchor.setMonth(anchor.getMonth() - 1);
-  }
-
-  return { month: anchor.getMonth(), year: anchor.getFullYear() };
-}
-
-/** Rango del ciclo que contiene a `reference`. */
-export function getCycleRange(cycleStartDay: number, reference = new Date()) {
-  const anchor = getCycleAnchor(cycleStartDay, reference);
-  return getCycleRangeForAnchor(
-    cycleStartDay,
-    anchor.month,
-    anchor.year,
-    reference,
-  );
-}
-
 /**
  * Con corte el día 1 basta el nombre del mes; con cualquier otro el periodo
  * cruza dos meses y hay que mostrar el rango completo.

@@ -333,6 +333,40 @@ export const useAnalytics = createTRPCRouter({
     ),
   ),
 
+  /** Lo gastado en cada ciclo por categoría: dice si un límite es realista. */
+  getCategoryHistory: ledgerProcedure
+    .input(seriesInput)
+    .query(({ input, ctx }) =>
+      respond(
+        {
+          ok: "Historial por categoría",
+          error: "No se pudo calcular el historial por categoría",
+        },
+        async () => {
+          const { cycles, span } = await readSeries(ctx.db, ctx.viewer, input);
+          const expenses = await ctx.db.expense.findMany({
+            where: { workspaceId: ctx.viewer.workspaceId, date: span },
+            select: { date: true, amount: true, categoryId: true },
+          });
+          const buckets = bucketByCycle(expenses, cycles, (row) => row.date);
+
+          return cycles.map((cycle, index) => {
+            const spent = new Map<string, number>();
+            for (const { categoryId, amount } of buckets[index] ?? []) {
+              spent.set(categoryId, (spent.get(categoryId) ?? 0) + amount);
+            }
+            return {
+              ...cycle,
+              categories: Array.from(spent, ([categoryId, total]) => ({
+                categoryId,
+                total: roundToCents(total),
+              })),
+            };
+          });
+        },
+      ),
+    ),
+
   /** Reparto del ingreso del periodo por cliente, ya ordenado y con su peso. */
   getIncomeByClient: ledgerProcedure
     .input(periodInput.extend({ kind: z.nativeEnum(IncomeKind).optional() }))

@@ -12,7 +12,7 @@ import {
   SettingRow,
   SettingRowSkeleton,
 } from "~/components/settings/setting-row";
-import { useDraft } from "~/components/settings/use-draft";
+import { useDraft } from "~/hooks/use-draft";
 import { useSaveSettings } from "~/components/settings/use-save-settings";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";

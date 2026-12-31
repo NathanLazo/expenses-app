@@ -1,12 +1,17 @@
 import {
   defaultShouldDehydrateQuery,
   MutationCache,
+  notifyManager,
   QueryCache,
   QueryClient,
 } from "@tanstack/react-query";
 import SuperJSON from "superjson";
 
 import { gateFor } from "~/lib/api-errors";
+
+// Por defecto avisa a la pantalla en un `setTimeout`: al guardar algo que ya se
+// enseña como hecho, alcanzaría a verse un cuadro con el valor anterior.
+notifyManager.setScheduler(queueMicrotask);
 
 /** La sesión puede caducar con la app abierta. Se sale con una carga completa
  *  para no dejar en memoria datos de la cuenta anterior. */

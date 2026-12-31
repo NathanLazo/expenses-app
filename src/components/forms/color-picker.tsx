@@ -24,7 +24,8 @@ export function ColorPicker({
       value={value.toUpperCase()}
       onValueChange={onValueChange}
       loop
-      className="flex flex-wrap gap-2"
+      // En el teléfono, los ocho en una fila y tan grandes como quepan.
+      className="flex flex-wrap gap-2 pointer-coarse:grid pointer-coarse:max-w-sm pointer-coarse:grid-cols-8 pointer-coarse:gap-1.5"
       {...props}
     >
       {COLORS.map(({ value: color, name }) => (
@@ -32,7 +33,7 @@ export function ColorPicker({
           key={color}
           value={color}
           aria-label={name}
-          className="focus-visible:ring-ring/50 flex size-8 items-center justify-center rounded-full transition-transform duration-150 outline-none focus-visible:ring-[3px] active:scale-[0.96] motion-reduce:active:scale-100 pointer-coarse:size-10"
+          className="focus-visible:ring-ring/50 flex size-8 items-center justify-center rounded-full transition-transform duration-150 outline-none focus-visible:ring-[3px] active:scale-[0.96] motion-reduce:active:scale-100 pointer-coarse:aspect-square pointer-coarse:size-auto"
           style={{ backgroundColor: color, color: contrastingInk(color) }}
         >
           <RadioGroup.Indicator>

@@ -1,47 +1,15 @@
 "use client";
 
-import { toast } from "sonner";
-
-import { errorMessage } from "~/lib/api-errors";
-import { isOkResult } from "~/lib/api-types";
+import { saveOptimistic } from "~/lib/api-errors";
 import { api, type RouterInputs } from "~/trpc/react";
 
 type SettingsPatch = RouterInputs["useSettings"]["update"];
-type Envelope = { status: number; message: string; result: unknown };
 
-/** Uno solo a la vez: el último cambio reemplaza al aviso anterior. */
-const TOAST_ID = "ajustes";
+const ID = "ajustes";
 
 /** Los cambios se envían de uno en uno: si dos salen juntos, el servidor podría
  *  quedarse con el primero. */
-const IN_ORDER = { scope: { id: "ajustes" } };
-
-async function announce(
-  request: Promise<Envelope>,
-  {
-    message,
-    undo,
-    rollback,
-  }: { message: string; undo?: () => void; rollback: () => void },
-) {
-  let problem: string | null = null;
-  try {
-    const data = await request;
-    if (!isOkResult(data)) problem = data.message;
-  } catch (cause) {
-    problem = errorMessage(cause, "No se pudo guardar. Inténtalo de nuevo.");
-  }
-
-  if (problem) {
-    rollback();
-    toast.error(problem, { id: TOAST_ID, action: undefined });
-    return;
-  }
-  toast.success(message, {
-    id: TOAST_ID,
-    action: undo ? { label: "Deshacer", onClick: undo } : undefined,
-  });
-}
+const IN_ORDER = { scope: { id: ID } };
 
 /**
  * Los ajustes se guardan al cambiarlos, sin botón de guardar. Todos se pueden
@@ -58,17 +26,9 @@ export function useSaveSettings() {
     message: string,
     canUndo = true,
   ) => {
-    // Una lectura en camino traería el valor viejo y pisaría el nuevo.
-    await utils.useSettings.get.cancel();
-    const before = utils.useSettings.get.getData();
+    const { get } = utils.useSettings;
+    const before = get.getData();
     const current = before?.result;
-    if (current) {
-      utils.useSettings.get.setData(undefined, {
-        ...before,
-        result: { ...current, ...patch },
-      });
-    }
-
     const previous = current && {
       ...(patch.currency !== undefined && { currency: current.currency }),
       ...(patch.cycleStartDay !== undefined && {
@@ -81,9 +41,17 @@ export function useSaveSettings() {
         current.timeZone && { timeZone: current.timeZone }),
     };
 
-    await announce(update.mutateAsync(patch), {
+    await saveOptimistic({
+      id: ID,
+      show: () =>
+        get.setData(
+          undefined,
+          current ? { ...before, result: { ...current, ...patch } } : before,
+        ),
+      rollback: () => get.setData(undefined, before),
+      cancelReads: () => get.cancel(),
+      send: () => update.mutateAsync(patch),
       message,
-      rollback: () => utils.useSettings.get.setData(undefined, before),
       undo:
         canUndo && previous
           ? () => void save(previous, "Cambio deshecho", false)
@@ -92,19 +60,26 @@ export function useSaveSettings() {
   };
 
   const rename = async (name: string, canUndo = true) => {
-    await utils.useWorkspaces.getSession.cancel();
-    const before = utils.useWorkspaces.getSession.getData();
+    const { getSession } = utils.useWorkspaces;
+    const before = getSession.getData();
     const current = before?.result?.current;
-    if (before?.result && current) {
-      utils.useWorkspaces.getSession.setData(undefined, {
-        ...before,
-        result: { ...before.result, current: { ...current, name } },
-      });
-    }
 
-    await announce(renameWorkspace.mutateAsync({ name }), {
+    await saveOptimistic({
+      id: ID,
+      show: () =>
+        getSession.setData(
+          undefined,
+          before?.result && current
+            ? {
+                ...before,
+                result: { ...before.result, current: { ...current, name } },
+              }
+            : before,
+        ),
+      rollback: () => getSession.setData(undefined, before),
+      cancelReads: () => getSession.cancel(),
+      send: () => renameWorkspace.mutateAsync({ name }),
       message: canUndo ? "Nombre guardado" : "Cambio deshecho",
-      rollback: () => utils.useWorkspaces.getSession.setData(undefined, before),
       undo:
         canUndo && current ? () => void rename(current.name, false) : undefined,
     });

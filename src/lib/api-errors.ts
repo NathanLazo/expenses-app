@@ -33,6 +33,58 @@ export function errorMessage(error: unknown, fallback: string) {
     : fallback;
 }
 
+type Envelope = { status: number; message: string; result: unknown };
+
+/**
+ * Guarda algo que se puede revertir: la pantalla lo enseña como hecho, regresa
+ * al valor anterior si falla y ofrece deshacer.
+ */
+export async function saveOptimistic({
+  id,
+  show,
+  rollback,
+  cancelReads,
+  send,
+  message,
+  undo,
+}: {
+  /** Un aviso a la vez: el último reemplaza al anterior del mismo `id`. */
+  id: string;
+  show: () => void;
+  rollback: () => void;
+  cancelReads: () => Promise<void>;
+  send: () => Promise<Envelope>;
+  /** Sin él, basta con que la pantalla ya haya cambiado. */
+  message?: string;
+  undo?: () => void;
+}) {
+  // Antes de esperar, para que no se alcance a ver el valor viejo; y otra vez
+  // después, porque cancelar una lectura en camino lo regresa.
+  show();
+  await cancelReads();
+  show();
+
+  let problem: string | null = null;
+  try {
+    const data = await send();
+    if (!isOkResult(data)) problem = data.message;
+  } catch (cause) {
+    problem = errorMessage(cause, "No se pudo guardar. Inténtalo de nuevo.");
+  }
+
+  if (problem) {
+    rollback();
+    toast.error(problem, { id, action: undefined });
+    return;
+  }
+  if (message) {
+    toast.success(message, {
+      id,
+      action: undo ? { label: "Deshacer", onClick: undo } : undefined,
+    });
+  }
+}
+
 /**
  * Avisos de una mutación. Los routers devuelven `status` en vez de lanzar, así
  * que un "éxito" de React Query todavía puede ser un error.

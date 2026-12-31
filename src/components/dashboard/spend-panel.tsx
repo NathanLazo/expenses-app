@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 
 import { ChartLegend, type LegendItem } from "~/components/charts/chart-kit";
@@ -10,6 +9,7 @@ import { HeroPanel } from "~/components/common/hero-panel";
 import { InfoHint } from "~/components/common/info-hint";
 import { MoneyFigure } from "~/components/common/money";
 import { Stat } from "~/components/common/stat";
+import { TextLink } from "~/components/common/text-link";
 import type { DashboardPeriod } from "~/components/dashboard/dashboard";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
@@ -172,9 +172,6 @@ export function SpendPanel({
   );
 }
 
-const NOTE_LINK_CLASS =
-  "text-foreground decoration-border hover:decoration-foreground focus-visible:ring-ring/50 rounded-sm font-medium underline underline-offset-4 transition-colors duration-150 outline-none focus-visible:ring-[3px]";
-
 function BudgetStat({
   overview,
   period,
@@ -192,9 +189,7 @@ function BudgetStat({
         value={null}
         note={
           canManage ? (
-            <Link href="/settings" className={NOTE_LINK_CLASS}>
-              Definir presupuesto
-            </Link>
+            <TextLink href="/settings">Definir presupuesto</TextLink>
           ) : (
             "Todavía no hay uno definido"
           )
@@ -268,9 +263,7 @@ function IncomeStat({ overview }: { overview: Overview | null }) {
             `${count} ingresos`
           )
         ) : canWrite ? (
-          <Link href={createHref("/income")} className={NOTE_LINK_CLASS}>
-            Registrar ingreso
-          </Link>
+          <TextLink href={createHref("/income")}>Registrar ingreso</TextLink>
         ) : (
           "Sin ingresos en el periodo"
         )
