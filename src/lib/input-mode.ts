@@ -15,7 +15,7 @@ export function setInputMode(mode: InputMode) {
   document.documentElement.dataset.input = mode;
 }
 
-const modeIs = (mode: InputMode) =>
+export const modeIs = (mode: InputMode) =>
   typeof document !== "undefined" &&
   document.documentElement.dataset.input === mode;
 

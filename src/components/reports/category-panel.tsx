@@ -222,7 +222,7 @@ function Row({
         <div className="min-w-0">
           <Link
             href={`/expenses?categoria=${id}`}
-            className="text-ui after:focus-visible:ring-ring/50 block truncate font-medium outline-none after:absolute after:inset-0 after:focus-visible:ring-[3px] after:focus-visible:ring-inset"
+            className="text-ui focus-visible:after:ring-ring/50 block truncate font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-[3px] focus-visible:after:ring-inset"
           >
             {name}
           </Link>

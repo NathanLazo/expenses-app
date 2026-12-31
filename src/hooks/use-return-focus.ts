@@ -1,5 +1,7 @@
 import { useRef } from "react";
 
+import { modeIs, setInputMode } from "~/lib/input-mode";
+
 const LAYER = "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
 /** Capas de paso: al irse le devuelven el foco a su propio botón. */
 const PASSING =
@@ -52,6 +54,10 @@ export function useReturnFocus() {
       const isTaken =
         active !== null && active !== document.body && !active.closest(LAYER);
       if (isTaken) return;
+
+      // En un teléfono se guarda con el Enter del teclado en pantalla: el anillo
+      // se quedaría en el botón hasta el siguiente toque.
+      if (modeIs("typing")) setInputMode("pointer");
 
       const target = from?.isConnected
         ? from
