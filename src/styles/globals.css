@@ -292,15 +292,19 @@
   }
 
   @supports (animation-timeline: scroll()) {
-    .page-header {
-      animation: page-header-edge linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 1.5rem;
+    @media (not (prefers-contrast: more)) {
+      .page-header {
+        /* Si la página no se desplaza, la animación no corre y manda esto. */
+        border-color: transparent;
+        animation: page-header-edge linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 1.5rem;
+      }
     }
 
     @keyframes page-header-edge {
-      from {
-        border-color: transparent;
+      to {
+        border-color: var(--border);
       }
     }
   }

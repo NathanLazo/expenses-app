@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
+import { MeterBar } from "~/components/common/meter-bar";
 import { usePeriod } from "~/components/providers/period-provider";
 import { Button } from "~/components/ui/button";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
@@ -18,12 +20,14 @@ function remaining(days: number) {
 
 /** Cuánto falta para que termine la prueba. Sólo le aparece a quien paga. */
 export function PlanNotice() {
+  const pathname = usePathname();
   const { workspace, isOwner } = useWorkspace();
   const { today } = usePeriod();
   const { timeZone } = useAppSettings();
   const { reason, trialEndsAt } = workspace.access;
 
   if (!isOwner || (reason !== "TRIAL" && reason !== "EXPIRED")) return null;
+  if (pathname === "/settings/billing") return null;
 
   const days =
     reason === "TRIAL" && trialEndsAt
@@ -35,16 +39,9 @@ export function PlanNotice() {
     <div className="border-sidebar-border space-y-3 rounded-lg border p-3 group-data-[collapsible=icon]:hidden">
       <div className="space-y-2">
         <p className="text-ui font-medium">
-          {isOver ? "Tu prueba terminó" : remaining(days)}
+          {isOver ? "Sin plan activo" : remaining(days)}
         </p>
-        <div aria-hidden className="bg-track h-1 overflow-hidden rounded-full">
-          <div
-            className="bg-primary h-full origin-left rounded-full"
-            style={{
-              transform: `scaleX(${isOver ? 1 : 1 - Math.min(days / TRIAL_DAYS, 1)})`,
-            }}
-          />
-        </div>
+        <MeterBar ratio={isOver ? 1 : 1 - days / TRIAL_DAYS} />
       </div>
       <Button
         asChild

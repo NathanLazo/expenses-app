@@ -6,16 +6,22 @@ import { useAppSettings } from "~/hooks/use-app-settings";
 import { localeFor } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
+type MoneyProps = {
+  value: number;
+  /** Sólo si no es la del espacio, como el precio del plan. */
+  currency?: string;
+  className?: string;
+};
+
 /** Cifra que rueda al cambiar. Sólo para valores que se mueven frente a la
  *  persona; en filas y tablas basta `formatAmount`. */
 export function RollingMoney({
   value,
+  currency: ownCurrency,
   className,
-}: {
-  value: number;
-  className?: string;
-}) {
-  const { currency } = useAppSettings();
+}: MoneyProps) {
+  const settings = useAppSettings();
+  const currency = ownCurrency ?? settings.currency;
 
   return (
     <NumberFlow
@@ -36,16 +42,10 @@ export function RollingMoney({
  * Importe con los centavos en segundo plano: en una cifra grande lo que se lee
  * son los enteros.
  */
-export function MoneyFigure({
-  value,
-  className,
-}: {
-  value: number;
-  className?: string;
-}) {
+export function MoneyFigure({ className, ...props }: MoneyProps) {
   return (
     <RollingMoney
-      value={value}
+      {...props}
       className={cn(
         "[&::part(decimal)]:text-muted-foreground [&::part(fraction)]:text-muted-foreground",
         className,

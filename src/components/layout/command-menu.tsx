@@ -212,10 +212,10 @@ function Palette({ onClose }: { onClose: () => void }) {
             />
           ))}
           <Item
-            label="Miembros"
+            label="Personas"
             search={query}
             icon={Users}
-            keywords={["equipo", "personas", "invitaciones"]}
+            keywords={["miembros", "equipo", "invitaciones"]}
             onSelect={go("/settings/members")}
           />
           {isOwner ? (

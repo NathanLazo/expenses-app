@@ -21,6 +21,19 @@ const config = {
   eslint: {
     ignoreDuringBuilds: true,
   },
+  experimental: {
+    /*
+     * Volver a una página reciente es inmediato. Lo que se ve no se queda viejo:
+     * los datos viven en React Query, que se actualiza con cada cambio.
+     */
+    staleTimes: { dynamic: 30 },
+    /*
+     * Este panel de desarrollo mete un hermano junto a cada segmento y, con
+     * React 19.2, eso hace que los `useId` salgan distintos si el HTML tarda en
+     * llegar. Sin él, desarrollo y producción arman el mismo árbol.
+     */
+    devtoolSegmentExplorer: false,
+  },
   images: {
     remotePatterns: [
       {

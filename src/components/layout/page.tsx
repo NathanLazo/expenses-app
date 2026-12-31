@@ -26,6 +26,8 @@ type PageProps = {
   children: React.ReactNode;
   /** Ancho de lectura, para formularios. */
   isNarrow?: boolean;
+  /** En la página del plan, el aviso de modo lectura repetiría lo mismo. */
+  hidesPlanNotice?: boolean;
   className?: string;
 };
 
@@ -40,6 +42,7 @@ export function Page({
   action,
   children,
   isNarrow,
+  hidesPlanNotice,
   className,
 }: PageProps) {
   const { canWrite } = useWorkspace();
@@ -97,7 +100,7 @@ export function Page({
             className,
           )}
         >
-          {!canWrite ? <ReadOnlyNotice /> : null}
+          {canWrite || hidesPlanNotice ? null : <ReadOnlyNotice />}
           {children}
         </div>
       </main>
@@ -118,7 +121,7 @@ function ReadOnlyNotice() {
         <span className="font-medium">El espacio está en modo lectura.</span>{" "}
         <span className="text-muted-foreground">
           {isOwner
-            ? "La prueba terminó. Tus datos siguen aquí."
+            ? "Puedes ver y descargar todo, pero no registrar."
             : "Pide a quien lo creó que active el plan."}
         </span>
       </p>

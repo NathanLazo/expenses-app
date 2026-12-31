@@ -40,10 +40,7 @@ export const useBilling = createTRPCRouter({
   refresh: ownerProcedure.mutation(({ ctx }) =>
     respond(
       { ok: "Plan actualizado", error: "No se pudo confirmar el pago" },
-      async () => {
-        await syncWorkspace(ctx.db, ctx.viewer.workspaceId);
-        return { refreshed: true };
-      },
+      () => syncWorkspace(ctx.db, ctx.viewer.workspaceId),
     ),
   ),
 });

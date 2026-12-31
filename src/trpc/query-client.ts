@@ -23,9 +23,12 @@ export const createQueryClient = () => {
       onError: leaveIfGated,
       // Un gasto cambia la lista, los totales, los presupuestos y las gráficas.
       // Refrescar todo lo visible tras cada escritura evita llevar la cuenta de
-      // qué depende de qué. No se espera, para no retener el formulario.
-      onSuccess: () => {
-        void queryClient.invalidateQueries();
+      // qué depende de qué. No se espera, para no retener el formulario. Con
+      // varias escrituras en camino sólo refresca la última: leer a la mitad
+      // devolvería por un instante el valor anterior.
+      onSettled: () => {
+        if (queryClient.isMutating() === 1)
+          void queryClient.invalidateQueries();
       },
     }),
     defaultOptions: {

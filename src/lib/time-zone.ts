@@ -28,6 +28,26 @@ export function currencyForTimeZone(timeZone: string): CurrencyCode {
   return "USD";
 }
 
-/** "America/Mexico_City" se lee mejor como "Mexico City". */
-export const timeZoneCity = (timeZone: string) =>
-  (timeZone.split("/").at(-1) ?? timeZone).replaceAll("_", " ");
+/** Ciudades que la base de zonas horarias escribe sin acentos o en inglés. */
+const CITY_NAMES: Record<string, string> = {
+  Mexico_City: "Ciudad de México",
+  Cancun: "Cancún",
+  Merida: "Mérida",
+  Ciudad_Juarez: "Ciudad Juárez",
+  Mazatlan: "Mazatlán",
+  Bahia_Banderas: "Bahía de Banderas",
+  Bogota: "Bogotá",
+  Panama: "Panamá",
+  Asuncion: "Asunción",
+  New_York: "Nueva York",
+  Los_Angeles: "Los Ángeles",
+  London: "Londres",
+  Berlin: "Berlín",
+  Tokyo: "Tokio",
+};
+
+/** "America/Mexico_City" se lee mejor como "Ciudad de México". */
+export function timeZoneCity(timeZone: string) {
+  const city = timeZone.split("/").at(-1) ?? timeZone;
+  return CITY_NAMES[city] ?? city.replaceAll("_", " ");
+}

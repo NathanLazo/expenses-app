@@ -3,6 +3,8 @@ import "server-only";
 import type { PrismaClient } from "@prisma/client";
 import type Stripe from "stripe";
 
+import type { WorkspaceAccess } from "~/lib/plan";
+import { turnsToday } from "~/server/ai/quota";
 import { DomainError } from "~/server/api/contract";
 import { appUrl } from "~/server/app-url";
 import type { Viewer } from "~/server/workspace/viewer";
@@ -60,17 +62,31 @@ async function getPlanPrices() {
   return priceCache.prices;
 }
 
+/** Suscribirse durante la prueba no se come los días que quedan: devuelve hasta
+ *  cuándo se respeta, o `null` si el cobro es inmediato. */
+const trialToKeep = ({ trialEndsAt }: WorkspaceAccess) =>
+  trialEndsAt && trialEndsAt.getTime() - Date.now() > MIN_TRIAL_AHEAD
+    ? trialEndsAt
+    : null;
+
 export async function getBillingOverview(db: PrismaClient, viewer: Viewer) {
-  const billing = await db.workspaceBilling.findUnique({
-    where: { workspaceId: viewer.workspaceId },
-    select: {
-      status: true,
-      interval: true,
-      currentPeriodEnd: true,
-      cancelAtPeriodEnd: true,
-      stripeSubscriptionId: true,
-    },
-  });
+  const { workspaceId } = viewer;
+
+  const [billing, members, invitations, aiToday] = await Promise.all([
+    db.workspaceBilling.findUnique({
+      where: { workspaceId },
+      select: {
+        status: true,
+        interval: true,
+        currentPeriodEnd: true,
+        cancelAtPeriodEnd: true,
+        stripeSubscriptionId: true,
+      },
+    }),
+    db.membership.count({ where: { workspaceId } }),
+    db.invitation.count({ where: { workspaceId } }),
+    turnsToday(db, viewer),
+  ]);
 
   let prices: Record<BillingInterval, PlanPrice> | null = null;
   if (isBillingEnabled && viewer.access.reason !== "EXEMPT") {
@@ -86,9 +102,14 @@ export async function getBillingOverview(db: PrismaClient, viewer: Viewer) {
     isEnabled: isBillingEnabled,
     canManage: viewer.role === "OWNER",
     access: viewer.access,
+    usage: { seats: members + invitations, aiToday },
+    /** Cuándo sería el primer cobro si se suscribe ahora; `null`, hoy mismo. */
+    firstChargeAt: trialToKeep(viewer.access),
     subscription: billing?.stripeSubscriptionId
       ? {
           status: billing.status,
+          /** Ya no cobra: se puede contratar otra. */
+          isEnded: ENDED_STATUSES.has(billing.status ?? ""),
           interval: billing.interval,
           currentPeriodEnd: billing.currentPeriodEnd,
           cancelAtPeriodEnd: billing.cancelAtPeriodEnd,
@@ -147,12 +168,7 @@ export async function createCheckout(
     );
   }
 
-  // Suscribirse durante la prueba no debe comerse los días que quedan.
-  const { trialEndsAt } = viewer.access;
-  const keepsTrial =
-    trialEndsAt !== null &&
-    trialEndsAt.getTime() - Date.now() > MIN_TRIAL_AHEAD;
-
+  const trialEndsAt = trialToKeep(viewer.access);
   const session = await stripe.checkout.sessions.create({
     mode: "subscription",
     customer,
@@ -160,9 +176,9 @@ export async function createCheckout(
     line_items: [{ price: priceIds[interval], quantity: 1 }],
     subscription_data: {
       metadata: { workspaceId: viewer.workspaceId },
-      ...(keepsTrial
-        ? { trial_end: Math.floor(trialEndsAt.getTime() / 1000) }
-        : {}),
+      ...(trialEndsAt && {
+        trial_end: Math.floor(trialEndsAt.getTime() / 1000),
+      }),
     },
     allow_promotion_codes: true,
     locale: "es-419",
@@ -248,7 +264,14 @@ export async function syncWorkspace(db: PrismaClient, workspaceId: string) {
     where: { workspaceId },
     select: { stripeCustomerId: true },
   });
-  if (billing) await syncCustomer(db, billing.stripeCustomerId);
+  if (!billing) return { isActive: false };
+
+  await syncCustomer(db, billing.stripeCustomerId);
+  const synced = await db.workspaceBilling.findUnique({
+    where: { workspaceId },
+    select: { status: true },
+  });
+  return { isActive: isPaidStatus(synced?.status) };
 }
 
 /** ¿Hay algo que Stripe vaya a seguir cobrando por este espacio? */
