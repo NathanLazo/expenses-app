@@ -61,7 +61,7 @@ export function SignupForm({
       >
         <input type="hidden" name="volver" value={returnTo} />
         <NameField autoFocus />
-        <EmailField autoComplete="email" invited={guest?.email} />
+        <EmailField autoComplete="email" invitedAs={guest?.emailHint} />
         <PasswordField autoComplete="new-password" />
       </AccessForm>
 

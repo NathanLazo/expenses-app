@@ -8,7 +8,6 @@ import { PasswordInput } from "~/components/forms/password-input";
 import { Input } from "~/components/ui/input";
 import { suggestEmail } from "~/lib/email-typo";
 import { PASSWORD_MIN } from "~/lib/password";
-import { cn } from "~/lib/utils";
 
 const INPUT_CLASS = "h-11 md:text-base";
 
@@ -45,12 +44,12 @@ export function NameField({ autoFocus }: { autoFocus?: boolean }) {
 
 export function EmailField({
   autoComplete,
-  invited,
+  invitedAs,
   autoFocus,
 }: {
   autoComplete: "username" | "email";
-  /** El correo al que llegó la invitación, que no se puede cambiar. */
-  invited?: string;
+  /** Pista del correo invitado, el único que puede aceptar. */
+  invitedAs?: string;
   autoFocus?: boolean;
 }) {
   const { problem, input } = useField("email");
@@ -71,9 +70,7 @@ export function EmailField({
       label="Correo"
       problem={problem}
       help={
-        invited ? (
-          "La invitación es sólo para este correo."
-        ) : suggestion ? (
+        suggestion ? (
           <>
             ¿Quisiste decir{" "}
             <button
@@ -85,6 +82,8 @@ export function EmailField({
             </button>
             ?
           </>
+        ) : invitedAs ? (
+          `La invitación es para ${invitedAs}`
         ) : null
       }
     >
@@ -98,15 +97,10 @@ export function EmailField({
         spellCheck={false}
         placeholder="tu@correo.com"
         autoFocus={autoFocus}
-        defaultValue={invited ?? typedEmail}
-        readOnly={Boolean(invited)}
-        className={cn(
-          INPUT_CLASS,
-          invited && "bg-muted text-muted-foreground dark:bg-muted",
-        )}
+        defaultValue={typedEmail}
+        className={INPUT_CLASS}
         onInput={() => setSuggestion(null)}
         onBlur={({ target }) => {
-          if (invited) return;
           typedEmail = target.value;
           setSuggestion(suggestEmail(typedEmail));
         }}

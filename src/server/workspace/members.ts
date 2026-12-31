@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import type { MemberRole, PrismaClient } from "@prisma/client";
 import type { Session } from "next-auth";
 
@@ -74,7 +76,7 @@ export async function listMembers(db: PrismaClient, viewer: Viewer) {
 export async function inviteMember(
   db: PrismaClient,
   viewer: Viewer,
-  input: { email: string; role: MemberRole; inviterName: string },
+  input: { email: string; role: MemberRole; inviter: Session["user"] },
 ) {
   const { workspaceId, userId } = viewer;
   const { email, role } = input;
@@ -86,46 +88,64 @@ export async function inviteMember(
     );
   }
 
-  const [member, existing, members, invitations] = await Promise.all([
-    db.membership.findFirst({
+  const invitation = await db.$transaction(async (tx) => {
+    // Aparta el espacio: dos invitaciones a la vez se cuentan una tras otra.
+    await tx.workspace.update({
+      where: { id: workspaceId },
+      data: { updatedAt: new Date() },
+      select: { id: true },
+    });
+
+    const member = await tx.membership.findFirst({
       where: { workspaceId, user: { email } },
       select: { id: true },
-    }),
-    db.invitation.findUnique({
-      where: { workspaceId_email: { workspaceId, email } },
-      select: { updatedAt: true },
-    }),
-    db.membership.count({ where: { workspaceId } }),
-    db.invitation.count({ where: { workspaceId } }),
-  ]);
-
-  if (member) {
-    throw new DomainError("CONFLICT", "Esa persona ya está en el espacio");
-  }
-  if (existing) {
-    if (Date.now() - existing.updatedAt.getTime() < MINUTE) {
-      throw new DomainError(
-        "LIMIT_REACHED",
-        "Acabas de invitar a esa persona. Espera un minuto para reenviar",
-      );
+    });
+    if (member) {
+      throw new DomainError("CONFLICT", "Esa persona ya está en el espacio");
     }
-  } else if (members + invitations >= MAX_SEATS) {
-    throw new DomainError(
-      "LIMIT_REACHED",
-      `Un espacio admite hasta ${MAX_SEATS} personas, contando invitaciones`,
-    );
-  }
 
-  const data = {
-    role,
-    invitedById: userId,
-    expiresAt: new Date(Date.now() + INVITATION_DAYS * DAY),
-  };
-  const invitation = await db.invitation.upsert({
-    where: { workspaceId_email: { workspaceId, email } },
-    create: { workspaceId, email, ...data },
-    update: data,
-    select: { id: true },
+    const existing = await tx.invitation.findUnique({
+      where: { workspaceId_email: { workspaceId, email } },
+      select: { role: true, updatedAt: true },
+    });
+    if (existing) {
+      if (!canInvite(viewer, existing.role)) {
+        throw new DomainError(
+          "FORBIDDEN",
+          "Sólo la cuenta dueña puede cambiar esa invitación",
+        );
+      }
+      if (Date.now() - existing.updatedAt.getTime() < MINUTE) {
+        throw new DomainError(
+          "LIMIT_REACHED",
+          "Acabas de invitar a esa persona. Espera un minuto para reenviar",
+        );
+      }
+    } else {
+      const members = await tx.membership.count({ where: { workspaceId } });
+      const invitations = await tx.invitation.count({
+        where: { workspaceId },
+      });
+      if (members + invitations >= MAX_SEATS) {
+        throw new DomainError(
+          "LIMIT_REACHED",
+          `Un espacio admite hasta ${MAX_SEATS} personas, contando invitaciones`,
+        );
+      }
+    }
+
+    const data = {
+      role,
+      invitedById: userId,
+      expiresAt: new Date(Date.now() + INVITATION_DAYS * DAY),
+    };
+    return tx.invitation.upsert({
+      where: { workspaceId_email: { workspaceId, email } },
+      create: { workspaceId, email, ...data },
+      // Con otro rol estrena enlace: quien vio el anterior no debe heredarlo.
+      update: existing?.role === role ? data : { ...data, id: randomUUID() },
+      select: { id: true },
+    });
   });
 
   const url = invitationUrl(invitation.id);
@@ -136,7 +156,7 @@ export async function inviteMember(
         to: email,
         url,
         workspaceName: viewer.workspaceName,
-        inviterName: input.inviterName,
+        inviter: input.inviter,
       });
       emailed = true;
     } catch (error) {
@@ -172,7 +192,11 @@ export async function revokeInvitation(
   email: string,
 ) {
   const { count } = await db.invitation.deleteMany({
-    where: { email, workspaceId: viewer.workspaceId },
+    where: {
+      email,
+      workspaceId: viewer.workspaceId,
+      ...(viewer.role === "OWNER" ? {} : { role: "MEMBER" }),
+    },
   });
   if (count === 0) throw notFound("Esa invitación ya no existe");
   return { email };
@@ -293,9 +317,21 @@ export type InvitationView =
   /** Entró con otra cuenta, la de `signedInAs`. No se dice de qué espacio es ni
    *  para quién. */
   | { state: "wrong-account"; signedInAs: string }
-  /** `hasAccount`: si ya puede entrar o primero tiene que registrarse. */
-  | ({ state: "signed-out"; email: string; hasAccount: boolean } & InvitedTo)
+  | ({
+      state: "signed-out";
+      emailHint: string;
+      /** Si ya puede entrar o primero tiene que registrarse. */
+      hasAccount: boolean;
+    } & InvitedTo)
   | ({ state: "ready"; id: string; role: MemberRole } & InvitedTo);
+
+/** Le basta a quien fue invitado para reconocer cuál de sus correos es. Entero,
+ *  cualquiera que encontrara el enlace sabría con cuál registrarse. */
+function hintFor(email: string) {
+  const [user = "", domain = ""] = email.split("@");
+  const ending = domain.slice(domain.lastIndexOf("."));
+  return `${user.charAt(0)}•••@${domain.charAt(0)}•••${ending}`;
+}
 
 /** Lo que ve quien abre el enlace, con sesión o sin ella. */
 export async function getInvitation(
@@ -325,7 +361,7 @@ export async function getInvitation(
     const accounts = await db.user.count({ where: { email } });
     return {
       state: "signed-out",
-      email,
+      emailHint: hintFor(email),
       hasAccount: accounts > 0,
       ...invitedTo,
     };

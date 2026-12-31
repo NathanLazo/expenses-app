@@ -11,6 +11,6 @@ export async function readGuest(returnTo: string) {
 
   const { result } = await api.useMembers.getInvitation({ id });
   if (result?.state !== "signed-out") return null;
-  const { email, workspaceName, inviterName } = result;
-  return { email, workspaceName, inviterName: inviterName ?? "Alguien" };
+  const { emailHint, workspaceName, inviterName } = result;
+  return { emailHint, workspaceName, inviterName: inviterName ?? "Alguien" };
 }

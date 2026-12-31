@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { isBillingEnabled, isPlatformOwner } from "~/server/billing/config";
+import { isBillingEnabled } from "~/server/billing/config";
 import { auth } from "~/server/auth";
 import { api } from "~/trpc/server";
 import { OnboardingForm } from "./onboarding-form";
@@ -35,7 +35,7 @@ export default async function OnboardingPage({
       hasWorkspace={hasWorkspace}
       legacy={onboarding.result?.legacy ?? null}
       isInvited={onboarding.result?.isInvited ?? false}
-      hasTrial={isBillingEnabled && !isPlatformOwner(session.user.email)}
+      hasTrial={isBillingEnabled && !session.user.isPlatformOwner}
     />
   );
 }

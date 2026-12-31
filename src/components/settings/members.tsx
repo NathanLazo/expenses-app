@@ -243,7 +243,7 @@ function RowMenuTrigger({ label }: { label: string }) {
 }
 
 function InvitationRow({ invitation }: { invitation: Invitation }) {
-  const { canManage, canWrite, isOwner } = useWorkspace();
+  const { canWrite } = useWorkspace();
   const { timeZone } = useAppSettings();
   const { today } = usePeriod();
   const { email, role, url, isExpired, expiresAt } = invitation;
@@ -262,7 +262,6 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
     }),
   );
   const isPending = resend.isPending || revoke.isPending;
-  const canResend = canWrite && (isOwner || role !== "ADMIN");
 
   return (
     <li className={cn(ROW_CLASS, revoke.isPending && "opacity-60")}>
@@ -287,9 +286,10 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
                 : `vence en ${days} días`}
         </p>
       </div>
-      {canManage ? (
+      {/* Sin enlace, esta invitación no la puede tocar quien mira. */}
+      {url ? (
         <>
-          {isExpired && canResend ? (
+          {isExpired && canWrite ? (
             <Button
               variant="outline"
               size="sm"
@@ -298,13 +298,13 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
             >
               Reenviar
             </Button>
-          ) : url && !isExpired ? (
+          ) : isExpired ? null : (
             <CopyButton value={url} label="Copiar enlace" />
-          ) : null}
+          )}
           <DropdownMenu>
             <RowMenuTrigger label={`Acciones de la invitación a ${email}`} />
             <DropdownMenuContent align="end">
-              {isExpired || !canResend ? null : (
+              {isExpired || !canWrite ? null : (
                 <DropdownMenuItem
                   disabled={isPending}
                   onSelect={() => resend.mutate({ email, role })}

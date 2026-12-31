@@ -5,10 +5,7 @@ import { hkdfSync } from "node:crypto";
 import { env } from "~/env";
 import { DomainError } from "~/server/api/contract";
 
-/**
- * Llave propia para cada uso. El secreto directo firma las cookies de sesión y
- * no conviene compartir material.
- */
+/** Llave propia para cada uso: así una filtrada no sirve para lo demás. */
 export function deriveKey(purpose: string) {
   if (!env.AUTH_SECRET) {
     throw new DomainError("NOT_CONFIGURED", "Falta AUTH_SECRET");

@@ -14,7 +14,7 @@ import {
   signUp,
 } from "~/server/auth/accounts";
 import { emailInput, nameInput, passwordInput } from "~/server/auth/inputs";
-import { openSession } from "~/server/auth/session";
+import { openSession, type ProvenAccount } from "~/server/auth/session";
 import { db } from "~/server/db";
 
 export type AccessField = "name" | "email" | "password";
@@ -76,10 +76,11 @@ async function attempt<Schema extends z.ZodTypeAny, Result>(
   );
   if (answer.error !== null) {
     const { error, message } = answer;
+    const field = FIELD_BY_ERROR[error];
     return {
       problem: {
         status: "problem",
-        field: FIELD_BY_ERROR[error] ?? "form",
+        field: field && formData.has(field) ? field : "form",
         message,
       },
     };
@@ -92,12 +93,12 @@ async function enter<Schema extends z.ZodTypeAny>(
   schema: Schema,
   formData: FormData,
   failure: string,
-  identify: (input: z.output<Schema>) => Promise<string>,
+  identify: (input: z.output<Schema>) => Promise<ProvenAccount>,
 ): Promise<AccessState> {
   const attempted = await attempt(schema, formData, failure, async (input) => {
-    const userId = await identify(input);
-    await openSession(db, userId);
-    return landingFor(userId, safeReturnTo(formData.get("volver")));
+    const account = await identify(input);
+    await openSession(db, account);
+    return landingFor(account.id, safeReturnTo(formData.get("volver")));
   });
   return attempted.problem ?? redirect(attempted.result);
 }

@@ -48,7 +48,7 @@ export const useMembers = createTRPCRouter({
         () =>
           inviteMember(ctx.db, ctx.viewer, {
             ...input,
-            inviterName: ctx.session.user.name ?? ctx.session.user.email,
+            inviter: ctx.session.user,
           }),
       ),
     ),

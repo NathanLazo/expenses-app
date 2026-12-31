@@ -38,12 +38,11 @@ export function LoginForm({
         <input type="hidden" name="volver" value={returnTo} />
         <EmailField
           autoComplete="username"
-          invited={guest?.email}
-          autoFocus={!guest}
+          invitedAs={guest?.emailHint}
+          autoFocus
         />
         <PasswordField
           autoComplete="current-password"
-          autoFocus={Boolean(guest)}
           aside={
             canReset ? (
               <TextLink href="/reset" prefetch className="font-normal">

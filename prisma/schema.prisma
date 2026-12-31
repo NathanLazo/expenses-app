@@ -56,18 +56,21 @@ enum CalendarSyncStatus {
  */
 
 model User {
-  id           String    @id @default(cuid())
-  name         String?
-  email        String    @unique
+  id              String    @id @default(cuid())
+  name            String?
+  email           String    @unique
   /// argon2id. Vacío, a la cuenta sólo se entra con un enlace para recuperarla;
   /// si es una de PLATFORM_OWNER_EMAILS, también con la contraseña inicial.
-  passwordHash String?
+  passwordHash    String?
+  /// Ya entró con PLATFORM_OWNER_INITIAL_PASSWORD. Estar en la lista de correos
+  /// no basta: cualquiera pudo registrar ese correo antes de que se agregara.
+  isPlatformOwner Boolean   @default(false)
   /// Fin de la prueba gratis. Se fija una sola vez, al crear el primer espacio.
   /// Vive en la persona y no en el espacio: si no, crear otro espacio
   /// reiniciaría la prueba cuantas veces se quisiera.
-  trialEndsAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  trialEndsAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   sessions          Session[]
   ownedWorkspaces   Workspace[]         @relation("WorkspaceOwner")

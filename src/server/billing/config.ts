@@ -20,12 +20,19 @@ export const isBillingEnabled = Boolean(
     env.STRIPE_PRICE_YEARLY,
 );
 
-const platformOwners = new Set(
+const ownerEmails = new Set(
   (env.PLATFORM_OWNER_EMAILS ?? "")
     .split(",")
     .map((email) => email.trim().toLowerCase())
     .filter(Boolean),
 );
 
-export const isPlatformOwner = (email: string) =>
-  platformOwners.has(email.toLowerCase());
+export const isOwnerEmail = (email: string) =>
+  ownerEmails.has(email.toLowerCase());
+
+/** Hacen falta las dos cosas: estar en la lista y haberlo comprobado con la
+ *  contraseña inicial. */
+export const isPlatformOwner = (user: {
+  email: string;
+  isPlatformOwner: boolean;
+}) => user.isPlatformOwner && isOwnerEmail(user.email);

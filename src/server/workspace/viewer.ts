@@ -37,7 +37,9 @@ export async function resolveViewer(
           id: true,
           name: true,
           ownerId: true,
-          owner: { select: { email: true, trialEndsAt: true } },
+          owner: {
+            select: { email: true, isPlatformOwner: true, trialEndsAt: true },
+          },
           billing: { select: { status: true } },
           settings: { select: { timeZone: true } },
         },
@@ -68,11 +70,7 @@ export async function resolveViewer(
     ownerId: workspace.ownerId,
     role: workspace.ownerId === userId ? "OWNER" : current.role,
     timeZone: workspace.settings?.timeZone ?? null,
-    access: resolveAccess({
-      ownerEmail: workspace.owner.email,
-      trialEndsAt: workspace.owner.trialEndsAt,
-      subscriptionStatus: workspace.billing?.status,
-    }),
+    access: resolveAccess(workspace.owner, workspace.billing?.status),
   };
 }
 

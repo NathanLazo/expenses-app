@@ -4,6 +4,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import type { NextAuthConfig } from "next-auth";
 
 import { env } from "~/env";
+import { isPlatformOwner } from "~/server/billing/config";
 import { db } from "~/server/db";
 import { SESSION_COOKIE, SESSION_DAYS } from "./session";
 
@@ -11,12 +12,21 @@ declare module "next-auth" {
   interface Session {
     sessionId: string;
     activeWorkspaceId: string | null;
-    user: { id: string; email: string; name: string | null };
+    user: {
+      id: string;
+      email: string;
+      name: string | null;
+      isPlatformOwner: boolean;
+    };
   }
 }
 
-/** Columnas propias de la tabla `sessions` que el adaptador lee completas. */
-type SessionRow = { id: string; activeWorkspaceId: string | null };
+/** El adaptador lee las filas completas, pero sus tipos no traen las columnas
+ *  propias. */
+type Rows = {
+  session: { id: string; activeWorkspaceId: string | null };
+  user: { isPlatformOwner: boolean };
+};
 
 /** Auth.js mide en segundos. */
 const SESSION_AGE = SESSION_DAYS * 24 * 60 * 60;
@@ -41,14 +51,20 @@ export const authConfig = {
   callbacks: {
     /** Campo por campo: `session` y `user` traen las filas completas, con el
      *  token y la contraseña cifrada. */
-    session({ session, user }) {
-      const row = session as unknown as SessionRow;
+    session(params) {
+      const { session, user } = params;
+      const rows = params as unknown as Rows;
 
       return {
         expires: session.expires,
-        sessionId: row.id,
-        activeWorkspaceId: row.activeWorkspaceId,
-        user: { id: user.id, email: user.email, name: user.name ?? null },
+        sessionId: rows.session.id,
+        activeWorkspaceId: rows.session.activeWorkspaceId,
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name ?? null,
+          isPlatformOwner: isPlatformOwner({ ...user, ...rows.user }),
+        },
       };
     },
   },

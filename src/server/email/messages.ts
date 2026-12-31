@@ -57,15 +57,20 @@ export async function sendInvitation(input: {
   to: string;
   url: string;
   workspaceName: string;
-  inviterName: string;
+  inviter: { name: string | null; email: string };
 }) {
-  // El nombre del espacio y el de quien invita los escribe cualquiera que tenga
-  // cuenta. Van recortados y sin saltos de línea para que el asunto no sirva
-  // para colar otro mensaje con nuestro remitente.
+  // Los nombres los escribe cualquiera que tenga cuenta. Van recortados, sin
+  // saltos de línea y sin puntos que el lector de correo convierta en enlaces,
+  // para que no sirvan para colar otro mensaje con nuestro remitente.
   const tidy = (value: string) =>
-    value.replace(/\s+/g, " ").trim().slice(0, 60);
+    value
+      .replace(/\s+/g, " ")
+      .replace(/(?<=[\p{L}\p{N}])\.(?=[\p{L}\p{N}]{2})/gu, " ")
+      .trim()
+      .slice(0, 60);
   const workspace = tidy(input.workspaceName);
-  const inviter = tidy(input.inviterName);
+  const { name, email } = input.inviter;
+  const inviter = name ? tidy(name) : email;
 
   await send({
     to: input.to,
