@@ -37,7 +37,9 @@ hasta que alguien los adopta.
 
 1. Respalda la base y corre `pnpm db:push`. Avisa de índices únicos nuevos; es
    seguro aceptar porque sus columnas nacen vacías.
-2. Pon tu correo en `PLATFORM_OWNER_EMAILS`.
+2. Pon tu correo en `PLATFORM_OWNER_EMAILS` y publica esta versión. La anterior
+   sigue funcionando con las tablas nuevas, pero lo que registre después del paso
+   3 queda sin espacio.
 3. Entra con ese correo y crea tu primer espacio: se queda con todos los gastos,
    ingresos, categorías, clientes y la configuración.
 
