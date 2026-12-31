@@ -33,13 +33,13 @@ export function Stat({
         <dt className="text-muted-foreground text-ui">
           <HintedLabel hint={hint}>{label}</HintedLabel>
         </dt>
-        {note && !isLoading ? (
+        {note || isLoading ? (
           <dd className="text-muted-foreground text-xs text-pretty tabular-nums @4xl:order-last @4xl:mt-0.5">
-            {note}
+            {isLoading ? <Skeleton className="h-4 w-24" /> : note}
           </dd>
         ) : null}
       </div>
-      <dd className="text-figure shrink-0 font-medium">
+      <dd className="text-figure h-7 shrink-0 font-medium">
         {isLoading ? <Skeleton className="h-7 w-28" /> : value}
       </dd>
     </div>

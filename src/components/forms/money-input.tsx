@@ -56,7 +56,9 @@ export function MoneyInput({
         aria-hidden
         className={cn(
           "text-muted-foreground select-none",
-          isHero ? "text-heading font-medium" : "text-base md:text-sm",
+          isHero
+            ? "text-heading font-medium"
+            : "text-base md:text-sm pointer-coarse:text-base",
           isWord && "group-not-focus-within/money:invisible",
         )}
       >
@@ -78,7 +80,9 @@ export function MoneyInput({
         }}
         className={cn(
           "placeholder:text-muted-foreground/70 h-full w-full min-w-0 bg-transparent tabular-nums outline-none",
-          isHero ? "text-heading font-medium" : "text-base md:text-sm",
+          isHero
+            ? "text-heading font-medium"
+            : "text-base md:text-sm pointer-coarse:text-base",
         )}
       />
       {action}

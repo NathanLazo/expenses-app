@@ -110,7 +110,7 @@ function SeatMeter({
           <span
             key={index}
             className={cn(
-              "h-3 w-1 rounded-full transition-colors duration-400",
+              "h-3 w-1 rounded-full transition-colors duration-200",
               index < joined
                 ? "bg-primary"
                 : index < used

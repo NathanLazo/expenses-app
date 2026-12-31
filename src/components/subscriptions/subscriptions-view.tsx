@@ -155,7 +155,7 @@ function SubscriptionsView({
           <ErrorState onRetry={onRetry} />
         </div>
       ) : subscriptions?.length === 0 ? (
-        <div className="surface flex flex-1 flex-col">
+        <div className="surface">
           <EmptyState
             icon={Repeat2}
             title={
@@ -169,7 +169,7 @@ function SubscriptionsView({
             action={
               canWrite ? (
                 <>
-                  <div className="flex max-w-sm flex-wrap justify-center gap-2 pt-2">
+                  <div className="flex max-w-lg flex-wrap justify-center gap-2 pt-2">
                     {COMMON.map((name) => (
                       <button
                         key={name}

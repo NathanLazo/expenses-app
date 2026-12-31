@@ -134,7 +134,7 @@ export function IncomeHistoryPanel({
         onActiveChange={onActiveChange}
       />
       <ChartLegend
-        className="px-2 pt-1 pb-2"
+        className="min-h-12 content-start px-2 pt-1 pb-2 @md:min-h-0"
         items={[
           {
             label: hasIva ? "Neto sin IVA" : "Neto",

@@ -27,7 +27,11 @@ export function AppSidebar() {
   const mod = useModKey();
 
   return (
-    <Sidebar variant="inset" collapsible="icon" className="z-30">
+    <Sidebar
+      variant="inset"
+      collapsible="icon"
+      className="left-[env(safe-area-inset-left,0px)] z-30"
+    >
       <SidebarHeader className="px-0 pt-0">
         <WorkspaceMenu />
         <SidebarMenu>

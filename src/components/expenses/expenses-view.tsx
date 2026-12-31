@@ -30,6 +30,7 @@ import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
+import { useCreateParam } from "~/hooks/use-create-param";
 import { useFilterParam } from "~/hooks/use-filter-param";
 import { useSettled } from "~/hooks/use-settled";
 import { type ExpenseWithCategory, hasFailed } from "~/lib/api-types";
@@ -95,6 +96,7 @@ function ExpensesView({
   const { cycleStartDay, currency, timeZone, formatAmount } = useAppSettings();
   const { canWrite } = useWorkspace();
   const { openCreate } = useExpenseDialog();
+  useCreateParam(() => openCreate());
 
   const [order, setOrder] = useState<ListOrder>("fecha");
   const [search, setSearch] = useState("");
@@ -276,7 +278,7 @@ function ExpensesView({
                       onClick={() => openCreate()}
                     >
                       <Plus />
-                      Registrar gasto
+                      Nuevo gasto
                     </Button>
                   ) : null
                 }
@@ -295,7 +297,7 @@ function SummarySkeleton({ title }: { title: string }) {
       <div>
         <p className="text-muted-foreground text-ui">{title}</p>
         <Skeleton className="mt-1 h-8 w-44" />
-        <Skeleton className="mt-2 h-3 w-36" />
+        <Skeleton className="mt-2 h-4 w-36" />
       </div>
       <div className="space-y-3">
         <Skeleton className="h-2 w-full rounded-sm" />

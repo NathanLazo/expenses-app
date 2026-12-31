@@ -1,6 +1,7 @@
 "use client";
 
 import { scaleLinear } from "d3-scale";
+import type { Transition } from "motion/react";
 import { useEffect } from "react";
 
 import {
@@ -45,11 +46,18 @@ export function chartMargin(
   };
 }
 
-/** Entra de izquierda a derecha una sola vez. */
+const REVEAL_MS = 600;
+
+/** Entra de izquierda a derecha una sola vez. Con `--ease-out` los datos están a
+ *  la vista casi desde el primer cuadro. */
 export const REVEAL_PROPS = {
-  animationDuration: 900,
-  animationEasing: "cubic-bezier(0.77, 0, 0.175, 1)",
-} as const;
+  animationDuration: REVEAL_MS,
+  enterTransition: {
+    type: "tween",
+    duration: REVEAL_MS / 1000,
+    ease: [0.23, 1, 0.32, 1],
+  },
+} satisfies { animationDuration: number; enterTransition: Transition };
 
 /** Punta redondeada sobre una base recta; al señalar una, las demás se apagan. */
 export const BAR_PROPS = {
@@ -240,7 +248,7 @@ function LegendMark({
             ? { backgroundColor: color }
             : {
                 // Mismo tablero de puntos que rellena las barras.
-                backgroundColor: `color-mix(in oklch, ${color} 14%, transparent)`,
+                backgroundColor: `color-mix(in oklab, ${color} 14%, transparent)`,
                 backgroundImage: `conic-gradient(${color} 25%, transparent 0 50%, ${color} 0 75%, transparent 0)`,
                 backgroundSize: "4px 4px",
               }

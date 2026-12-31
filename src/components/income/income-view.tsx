@@ -380,7 +380,7 @@ function IncomeView({
                   canWrite ? (
                     <Button size="sm" variant="outline" onClick={create}>
                       <Plus />
-                      Registrar ingreso
+                      Nuevo ingreso
                     </Button>
                   ) : null
                 }

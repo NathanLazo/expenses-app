@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowLeft, Loader2, TriangleAlert } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
@@ -12,6 +11,7 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { suggestEmail } from "~/lib/email-typo";
+import { cn } from "~/lib/utils";
 import {
   signInWithEmail,
   signInWithGoogle,
@@ -37,7 +37,6 @@ export function LoginForm({
   error,
 }: LoginFormProps) {
   useStones(5);
-  const reduceMotion = useReducedMotion();
   const [state, submit, isPending] = useActionState<EmailSignInState, FormData>(
     signInWithEmail,
     { status: "idle" },
@@ -50,75 +49,68 @@ export function LoginForm({
   const showSent = sent || (linkSent && state.status === "idle");
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={showSent ? "enviado" : "entrar"}
-        initial={{ opacity: 0, y: reduceMotion ? 0 : 4 }}
-        animate={{
-          opacity: 1,
-          y: 0,
-          transition: { duration: 0.2, ease: [0.23, 1, 0.32, 1] },
-        }}
-        exit={{ opacity: 0, transition: { duration: 0.1 } }}
-      >
-        {showSent ? (
-          <CheckInbox
-            email={sent ? state.email : null}
-            sentAt={sent ? state.at : 0}
-            returnTo={returnTo}
-            isPending={isPending}
-            submit={submit}
-            onChangeEmail={() => setDismissedAt(sent ? state.at : 0)}
-          />
-        ) : (
-          <div className="space-y-8">
-            <SceneHeader
-              title={isInvited ? "Entra para unirte" : "Tu dinero, en calma"}
-            >
-              {isInvited
-                ? "Usa el mismo correo al que llegó la invitación."
-                : "Gastos, ingresos y suscripciones de tu casa en un solo lugar."}
-            </SceneHeader>
+    <div
+      key={showSent ? "enviado" : "entrar"}
+      // Al llegar ya está puesto; sólo entra cuando un paso releva al otro.
+      className={cn(state.status !== "idle" && "chat-enter")}
+    >
+      {showSent ? (
+        <CheckInbox
+          email={sent ? state.email : null}
+          sentAt={sent ? state.at : 0}
+          returnTo={returnTo}
+          isPending={isPending}
+          submit={submit}
+          onChangeEmail={() => setDismissedAt(sent ? state.at : 0)}
+        />
+      ) : (
+        <div className="space-y-8">
+          <SceneHeader
+            title={isInvited ? "Entra para unirte" : "Tu dinero, en calma"}
+          >
+            {isInvited
+              ? "Usa el mismo correo al que llegó la invitación."
+              : "Gastos, ingresos y suscripciones de tu casa en un solo lugar."}
+          </SceneHeader>
 
-            {error ? <Notice>{error}</Notice> : null}
-            {!methods.google && !methods.email ? (
-              <Notice>
-                Falta configurar el acceso: agrega en las variables de entorno
-                las credenciales de Google o de Resend.
-              </Notice>
+          {error ? <Notice>{error}</Notice> : null}
+          {!methods.google && !methods.email ? (
+            <Notice>
+              Falta configurar el acceso: agrega en las variables de entorno las
+              credenciales de Google o de Resend.
+            </Notice>
+          ) : null}
+
+          <div className="space-y-5">
+            {methods.google ? (
+              <form action={signInWithGoogle}>
+                <input type="hidden" name="volver" value={returnTo} />
+                <GoogleButton />
+              </form>
             ) : null}
 
-            <div className="space-y-5">
-              {methods.google ? (
-                <form action={signInWithGoogle}>
-                  <input type="hidden" name="volver" value={returnTo} />
-                  <GoogleButton />
-                </form>
-              ) : null}
+            {methods.google && methods.email ? (
+              <div className="flex items-center gap-4">
+                <span className="bg-border h-px flex-1" />
+                <span className="text-muted-foreground text-ui">o</span>
+                <span className="bg-border h-px flex-1" />
+              </div>
+            ) : null}
 
-              {methods.google && methods.email ? (
-                <div className="flex items-center gap-4">
-                  <span className="bg-border h-px flex-1" />
-                  <span className="text-muted-foreground text-ui">o</span>
-                  <span className="bg-border h-px flex-1" />
-                </div>
-              ) : null}
-
-              {methods.email ? (
-                <EmailForm
-                  submit={submit}
-                  isPending={isPending}
-                  email={email}
-                  setEmail={setEmail}
-                  returnTo={returnTo}
-                  error={state.status === "error" ? state.message : null}
-                />
-              ) : null}
-            </div>
+            {methods.email ? (
+              <EmailForm
+                submit={submit}
+                isPending={isPending}
+                email={email}
+                setEmail={setEmail}
+                returnTo={returnTo}
+                error={state.status === "error" ? state.message : null}
+              />
+            ) : null}
           </div>
-        )}
-      </motion.div>
-    </AnimatePresence>
+        </div>
+      )}
+    </div>
   );
 }
 

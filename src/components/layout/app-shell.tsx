@@ -3,6 +3,7 @@
 import { ExpenseDialogProvider } from "~/components/expenses/expense-dialog-provider";
 import { AppSidebar } from "~/components/layout/app-sidebar";
 import { CommandMenuProvider } from "~/components/layout/command-menu";
+import { InstallPrompt } from "~/components/layout/install-prompt";
 import { MobileBar } from "~/components/layout/mobile-bar";
 import { PageActionProvider } from "~/components/layout/page-actions";
 import { PeriodProvider } from "~/components/providers/period-provider";
@@ -26,6 +27,7 @@ export function AppShell({
           <CommandMenuProvider>
             <SidebarProvider
               defaultOpen={isSidebarOpen}
+              className="px-safe"
               style={{ "--sidebar-width": "15.5rem" } as React.CSSProperties}
             >
               {/* Primer elemento enfocable: salta el menú, que se repite en
@@ -42,6 +44,7 @@ export function AppShell({
                 {children}
                 <MobileBar />
               </SidebarInset>
+              <InstallPrompt />
             </SidebarProvider>
           </CommandMenuProvider>
         </ExpenseDialogProvider>

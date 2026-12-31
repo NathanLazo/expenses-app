@@ -143,7 +143,7 @@ function CategoriesView({
                   canWrite ? (
                     <Button size="sm" variant="outline" onClick={openCreate}>
                       <Plus />
-                      Crear categoría
+                      Nueva categoría
                     </Button>
                   ) : null
                 }

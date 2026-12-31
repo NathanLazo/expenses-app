@@ -4,7 +4,6 @@ import { ThemeProvider } from "~/lib/ThemeProvider";
 import { Toaster } from "~/components/ui/sonner";
 import { TooltipProvider } from "~/components/ui/tooltip";
 import { TRPCReactProvider } from "~/trpc/react";
-import { PWAInstallPrompt } from "~/components/pwa-install-prompt";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -19,7 +18,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
             cuanto carga. */}
         <Toaster containerAriaLabel="Notificaciones" />
         <TooltipProvider delayDuration={200}>{children}</TooltipProvider>
-        <PWAInstallPrompt />
       </TRPCReactProvider>
     </ThemeProvider>
   );

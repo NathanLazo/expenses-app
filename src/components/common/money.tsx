@@ -6,6 +6,9 @@ import { useAppSettings } from "~/hooks/use-app-settings";
 import { localeFor, moneyDigits } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
+/** `--ease-out`: el componente anima con WAAPI y no resuelve variables. */
+const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
+
 type MoneyProps = {
   value: number;
   /** Sólo si no es la del espacio, como el precio del plan. */
@@ -35,11 +38,8 @@ export function RollingMoney({
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
       }}
-      transformTiming={{
-        duration: 450,
-        easing: "cubic-bezier(0.23, 1, 0.32, 1)",
-      }}
-      opacityTiming={{ duration: 200, easing: "ease-out" }}
+      transformTiming={{ duration: 300, easing: EASE_OUT }}
+      opacityTiming={{ duration: 200, easing: EASE_OUT }}
       className={cn("[--number-flow-mask-height:0.15em]", className)}
     />
   );

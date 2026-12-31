@@ -40,9 +40,10 @@ export function useSheetDrag(close: () => void) {
     }
   };
 
-  const setTransition = (value: string) => {
-    if (content.current) content.current.style.transition = value;
-    if (overlay.current) overlay.current.style.transition = value;
+  const setStyle = (style: Partial<CSSStyleDeclaration>) => {
+    for (const { current } of [content, overlay]) {
+      if (current) Object.assign(current.style, style);
+    }
   };
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -62,7 +63,7 @@ export function useSheetDrag(close: () => void) {
     const current = new DOMMatrixReadOnly(getComputedStyle(sheet).transform)
       .m42;
     sheet.setPointerCapture(event.pointerId);
-    setTransition("none");
+    setStyle({ transition: "none" });
     moveTo(current);
     drag.current = {
       pointerId: event.pointerId,
@@ -99,23 +100,27 @@ export function useSheetDrag(close: () => void) {
     const offset = event.clientY - gesture.grabbedAt;
     const height = sheet.offsetHeight;
 
-    if (event.type === "pointerup" && offset + project(velocity) > height / 2) {
-      // La animación de salida arranca en la posición actual; con un gesto
-      // rápido dura lo que tardaría a esa velocidad.
+    const isClosing =
+      event.type === "pointerup" && offset + project(velocity) > height / 2;
+
+    // Sin estilos propios vuelve a mandar el estado de la hoja, y la transición
+    // sale de donde la dejó el dedo.
+    setStyle({ transition: "", opacity: "" });
+    // Con menos movimiento no se desliza: se desvanece ahí mismo.
+    const isStill = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (!isClosing || !isStill) sheet.style.transform = "";
+
+    if (isClosing) {
+      // Con un gesto rápido la salida dura lo que tardaría a esa velocidad.
       const remaining = Math.max(height - offset, 0);
       const duration = `${clamp(remaining / Math.max(velocity, 0.1), 120, 250)}ms`;
-      sheet.style.animationDuration = duration;
-      if (overlay.current) overlay.current.style.animationDuration = duration;
+      if (!isStill) {
+        setStyle({ transitionDuration: duration, animationDuration: duration });
+      }
       close();
-      return;
     }
-
-    setTransition(
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "none"
-        : "transform 300ms var(--ease-drawer), opacity 300ms var(--ease-drawer)",
-    );
-    moveTo(0);
   };
 
   return {

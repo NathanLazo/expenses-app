@@ -26,7 +26,7 @@ import { cn } from "~/lib/utils";
 /** Una fila se abre tocando cualquier parte; las acciones sueltas quedan por
  *  encima de esa zona. */
 export const ROW_CLASS =
-  "has-[[data-row]:hover]:bg-accent/40 has-[[data-row]:active]:bg-accent/70 relative min-h-14 items-center gap-x-3 px-4 py-2 transition-colors duration-150";
+  "pointer-fine:has-[[data-row]:hover]:bg-accent/40 has-[[data-row]:active]:bg-accent/70 relative min-h-14 items-center gap-x-3 px-4 py-2 transition-colors duration-150";
 
 /** Lo que ocupa el botón de acciones de una fila. Con este margen, los totales
  *  caen en la misma columna que los montos. */

@@ -147,7 +147,7 @@ export default function SpendPaceChart({
       <ChartShaderReveal
         palette="series"
         blend={resolvedTheme === "dark" ? "plus-lighter" : "normal"}
-        intensity={resolvedTheme === "dark" ? 0.9 : 0.7}
+        intensity={resolvedTheme === "dark" ? 0.5 : 0.4}
         hover={false}
       />
       <ActivePoint onChange={onActiveChange} />

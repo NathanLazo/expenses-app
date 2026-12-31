@@ -61,27 +61,41 @@ export function HeroPanel({
             {/* El control es más alto que el título; no debe empujar la cifra. */}
             {control ? <div className="-my-1.5 shrink-0">{control}</div> : null}
           </div>
-          {isLoading ? (
-            <Skeleton className="my-1 h-11 w-56" />
-          ) : (
-            <p
-              className="text-hero -ml-0.5 font-medium tracking-tight"
-              // Diez cifras no caben en un teléfono angosto: se achican.
-              style={{
-                fontSize: `min(var(--text-hero), (100cqi - 2.25rem) / ${formatAmount(value).length * FIGURE_CHAR})`,
-              }}
-            >
-              <MoneyFigure value={value} />
-            </p>
-          )}
-          {note === undefined ? null : isLoading ? (
-            <Skeleton className="h-4 w-64" />
-          ) : (
-            note
+          {/* El mismo alto cargando, y aunque la cifra se achique. */}
+          <div className="flex h-[calc(var(--text-hero)*1.3)] items-center">
+            {isLoading ? (
+              <Skeleton className="h-11 w-56" />
+            ) : (
+              <p
+                className="text-hero -ml-0.5 font-medium tracking-tight"
+                // Diez cifras no caben en un teléfono angosto: se achican.
+                style={{
+                  fontSize: `min(var(--text-hero), (100cqi - 2.25rem) / ${formatAmount(value).length * FIGURE_CHAR})`,
+                }}
+              >
+                <MoneyFigure value={value} />
+              </p>
+            )}
+          </div>
+          {/* En un teléfono la nota pasa de una a dos líneas al recorrer la
+              gráfica; con el lugar apartado no se mueve bajo el dedo. */}
+          {note === undefined ? null : (
+            <div className="min-h-10 @md:min-h-5">
+              {isLoading ? (
+                <Skeleton className="relative top-0.5 h-4 w-64 max-w-full" />
+              ) : (
+                note
+              )}
+            </div>
           )}
         </div>
 
-        <div className={cn("px-2 pb-2", note === undefined ? "mt-1" : "mt-4")}>
+        <div
+          className={cn(
+            "px-2 pb-2",
+            note === undefined ? "mt-1" : "mt-1 @md:mt-4",
+          )}
+        >
           {children}
         </div>
       </div>

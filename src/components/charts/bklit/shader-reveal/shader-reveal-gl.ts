@@ -10,7 +10,7 @@
  *              chart grows — bars rising, slices sweeping, a radar opening —
  *              the light rides its leading edge without knowing the chart.
  *
- * Effects (one shader, picked by uniform) all read the same reveal state and
+ * Effects (one shader, picked when compiling) all read the same reveal state and
  * mask: aurora, strings, electric, glitch, matrix (+ the experimental smoke
  * and particles, lab-only for now — see `effects.ts`). A
  * halftone screen can sit over any of them.
@@ -39,7 +39,6 @@ export interface ShaderRevealUniforms {
   time: number;
   /** 0 while revealing, 1 once the afterglow has gone (sweep). */
   settle: number;
-  effect: AnyShaderRevealEffect;
   /** Six per-effect settings (see `effect-params.ts`). */
   fx: number[];
   /** Where the mask/heat texture sits in the canvas, CSS px [x, y, w, h]. */
@@ -1018,6 +1017,16 @@ void main() {
   outColor = vec4(col, lightA);
 }`;
 
+/** Zen Expenses: the light with one effect baked in, so the compiler drops the
+ *  other six. The whole shader takes seconds to compile without a GPU. */
+function lightFrag(effect: AnyShaderRevealEffect) {
+  const index = Math.max(0, SHADER_EFFECT_ORDER.indexOf(effect));
+  return LIGHT_FRAG.replace(
+    "uniform int uEffect;",
+    `const int uEffect = ${index};`,
+  );
+}
+
 function compile(gl: WebGL2RenderingContext, type: number, source: string) {
   const shader = gl.createShader(type);
   if (!shader) {
@@ -1025,27 +1034,68 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string) {
   }
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    const log = gl.getShaderInfoLog(shader);
-    gl.deleteShader(shader);
-    throw new Error(`shader-reveal: ${log}`);
-  }
   return shader;
 }
 
-function link(gl: WebGL2RenderingContext, frag: string) {
+interface Pass {
+  program: WebGLProgram;
+  at: Record<string, WebGLUniformLocation | null>;
+}
+
+/**
+ * Zen Expenses: asking for the status right after linking freezes the page
+ * until the driver is done. Where the browser compiles in parallel, the pass is
+ * `null` until it is ready, and also if it failed.
+ */
+function startPass(gl: WebGL2RenderingContext, frag: string, names: string[]) {
+  const parallel = gl.getExtension("KHR_parallel_shader_compile") as {
+    COMPLETION_STATUS_KHR: number;
+  } | null;
   const program = gl.createProgram();
-  const vs = compile(gl, gl.VERTEX_SHADER, VERT);
-  const fs = compile(gl, gl.FRAGMENT_SHADER, frag);
-  gl.attachShader(program, vs);
-  gl.attachShader(program, fs);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    throw new Error(`shader-reveal: ${gl.getProgramInfoLog(program)}`);
+  const shaders = [
+    compile(gl, gl.VERTEX_SHADER, VERT),
+    compile(gl, gl.FRAGMENT_SHADER, frag),
+  ];
+  for (const shader of shaders) {
+    gl.attachShader(program, shader);
   }
-  gl.deleteShader(vs);
-  gl.deleteShader(fs);
-  return program;
+  gl.linkProgram(program);
+
+  let pass: Pass | null | undefined;
+  return {
+    program,
+    get(): Pass | null {
+      if (pass !== undefined) {
+        return pass;
+      }
+      if (
+        parallel &&
+        !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)
+      ) {
+        return null;
+      }
+      if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        pass = {
+          program,
+          at: Object.fromEntries(
+            names.map((n) => [n, gl.getUniformLocation(program, n)]),
+          ),
+        };
+      } else {
+        pass = null;
+        if (!gl.isContextLost()) {
+          const log = shaders.map((shader) => gl.getShaderInfoLog(shader));
+          console.warn(
+            `shader-reveal: ${gl.getProgramInfoLog(program)} ${log.join(" ")}`,
+          );
+        }
+      }
+      for (const shader of shaders) {
+        gl.deleteShader(shader);
+      }
+      return pass;
+    },
+  };
 }
 
 function makeTexture(gl: WebGL2RenderingContext) {
@@ -1068,6 +1118,57 @@ function makeTexture(gl: WebGL2RenderingContext) {
   );
   return texture;
 }
+
+const HEAT_UNIFORMS = [
+  "uCur",
+  "uPrev",
+  "uHeat",
+  "uRes",
+  "uDecay",
+  "uGain",
+];
+
+const LIGHT_UNIFORMS = [
+  "uMask",
+  "uHeat",
+  "uDriver",
+  "uRes",
+  "uCanvas",
+  "uPlot",
+  "uDpr",
+  "uFront",
+  "uTime",
+  "uSettle",
+  "uFx",
+  "uMaskRect",
+  "uHover",
+  "uHoverRadius",
+  "uCapture",
+  "uScene",
+  "uSceneRect",
+  "uDistort",
+  "uKeep",
+  "uKeepCount",
+  "uIntensity",
+  "uBand",
+  "uTrail",
+  "uWobble",
+  "uWash",
+  "uHalftone",
+  "uPal",
+  "uKeepShape",
+  "uHoverBox",
+  "uHoverCount",
+  "uHoverTag",
+  "uIdMap",
+  "uFocus",
+  "uAffectBg",
+  "uExclude",
+  "uExcludeRect",
+  "uExcludeOn",
+  "uColorMap",
+  "uSeriesPal",
+];
 
 export interface ShaderRevealRenderer {
   /** Upload a new mask. The previous one is kept for the heat diff. */
@@ -1092,18 +1193,22 @@ export interface ShaderRevealRenderer {
 
 export function createShaderRevealRenderer(
   canvas: HTMLCanvasElement,
+  effect: AnyShaderRevealEffect,
 ): ShaderRevealRenderer | null {
   const gl = canvas.getContext("webgl2", {
     alpha: true,
     antialias: false,
     premultipliedAlpha: true,
+    // Zen Expenses: drawn by the CPU, the light costs more than it gives. The
+    // chart still reveals without it.
+    failIfMajorPerformanceCaveat: true,
   });
   if (!gl) {
     return null;
   }
 
-  const lightProgram = link(gl, LIGHT_FRAG);
-  const heatProgram = link(gl, HEAT_FRAG);
+  const light = startPass(gl, lightFrag(effect), LIGHT_UNIFORMS);
+  let heatPass: ReturnType<typeof startPass> | null = null;
   const vao = gl.createVertexArray();
 
   let maskCur = makeTexture(gl);
@@ -1171,62 +1276,6 @@ export function createShaderRevealRenderer(
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   };
-
-  const uniforms = (program: WebGLProgram, names: string[]) =>
-    Object.fromEntries(
-      names.map((n) => [n, gl.getUniformLocation(program, n)]),
-    ) as Record<string, WebGLUniformLocation | null>;
-
-  const LH = uniforms(heatProgram, [
-    "uCur",
-    "uPrev",
-    "uHeat",
-    "uRes",
-    "uDecay",
-    "uGain",
-  ]);
-  const L = uniforms(lightProgram, [
-    "uMask",
-    "uHeat",
-    "uDriver",
-    "uRes",
-    "uCanvas",
-    "uPlot",
-    "uDpr",
-    "uFront",
-    "uTime",
-    "uSettle",
-    "uEffect",
-    "uFx",
-    "uMaskRect",
-    "uHover",
-    "uHoverRadius",
-    "uCapture",
-    "uScene",
-    "uSceneRect",
-    "uDistort",
-    "uKeep",
-    "uKeepCount",
-    "uIntensity",
-    "uBand",
-    "uTrail",
-    "uWobble",
-    "uWash",
-    "uHalftone",
-    "uPal",
-    "uKeepShape",
-    "uHoverBox",
-    "uHoverCount",
-    "uHoverTag",
-    "uIdMap",
-    "uFocus",
-    "uAffectBg",
-    "uExclude",
-    "uExcludeRect",
-    "uExcludeOn",
-    "uColorMap",
-    "uSeriesPal",
-  ]);
 
   const bind = (unit: number, tex: WebGLTexture | null) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -1336,10 +1385,16 @@ export function createShaderRevealRenderer(
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     },
     stepHeat(decay, gain) {
+      heatPass ??= startPass(gl, HEAT_FRAG, HEAT_UNIFORMS);
+      const pass = heatPass.get();
+      if (!pass) {
+        return;
+      }
+      const LH = pass.at;
       const write = 1 - heatRead;
       gl.bindFramebuffer(gl.FRAMEBUFFER, fbos[write] ?? null);
       gl.viewport(0, 0, heatW, heatH);
-      gl.useProgram(heatProgram);
+      gl.useProgram(pass.program);
       gl.bindVertexArray(vao);
       bind(0, maskCur);
       bind(1, maskPrev);
@@ -1358,11 +1413,16 @@ export function createShaderRevealRenderer(
     resetHeat,
     // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: flat list of uniform uploads
     render(u) {
+      const pass = light.get();
+      if (!pass) {
+        return;
+      }
+      const L = pass.at;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.useProgram(lightProgram);
+      gl.useProgram(pass.program);
       gl.bindVertexArray(vao);
       bind(0, maskCur);
       bind(1, heat[heatRead] ?? null);
@@ -1396,10 +1456,6 @@ export function createShaderRevealRenderer(
       gl.uniform1f(L.uFront ?? null, u.front);
       gl.uniform1f(L.uTime ?? null, u.time);
       gl.uniform1f(L.uSettle ?? null, u.settle);
-      gl.uniform1i(
-        L.uEffect ?? null,
-        Math.max(0, SHADER_EFFECT_ORDER.indexOf(u.effect)),
-      );
       gl.uniform1f(L.uIntensity ?? null, u.intensity);
       gl.uniform1f(L.uBand ?? null, u.band);
       gl.uniform1f(L.uTrail ?? null, u.trail);
@@ -1464,8 +1520,8 @@ export function createShaderRevealRenderer(
         gl.deleteFramebuffer(fbo);
       }
       gl.deleteVertexArray(vao);
-      gl.deleteProgram(lightProgram);
-      gl.deleteProgram(heatProgram);
+      gl.deleteProgram(light.program);
+      gl.deleteProgram(heatPass?.program ?? null);
       // Browsers keep about 16 contexts and drop the oldest past that, which
       // may belong to a chart on screen. Strict Mode disposes a canvas it then
       // uses again, so only let go once the canvas has left the page.

@@ -596,10 +596,12 @@ function appendProjectionTailTicks(
 }
 
 export function XAxis(props: XAxisProps) {
-  const { containerRef } = useChartStable();
+  const { containerRef, chartPhase } = useChartStable();
 
   const container = useChartPortalContainer(containerRef);
-  if (!container) {
+  // Zen Expenses: the loading domain is a placeholder, and its labels would
+  // read as data.
+  if (!container || chartPhase === "loading") {
     return null;
   }
 

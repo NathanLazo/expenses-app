@@ -4,6 +4,23 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * `hover:` es "aquí responde". Con ratón responde al pasar; con el dedo no hay
+ * hover que valga (se queda pegado tras el toque), así que responde al pisar.
+ */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+  @media not ((hover: hover) and (pointer: fine)) {
+    &:active {
+      @slot;
+    }
+  }
+}
+
+/*
  * Sistema de diseño de la plataforma. Los tokens vienen de DESIGN.md:
  * paleta gris-violeta desaturada alrededor de #8e8ea0, tipografía del sistema,
  * rejilla de 8px, radio base de 5px y movimiento uniforme de 400ms.
@@ -59,6 +76,8 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* La de cualquier `transition-*` que no pida otra. */
+  --default-transition-timing-function: var(--ease-out);
 }
 
 @theme inline {
@@ -125,7 +144,7 @@
   --motion-slow: 400ms;
 
   /* Alto del encabezado de página, compartido con lo que se ancla debajo. */
-  --header-height: 3.25rem;
+  --header-height: calc(3.25rem + env(safe-area-inset-top, 0px));
 
   /* #8e8ea0 exacto. Vive en anillos de foco, bordes activos y datos. */
   --brand: oklch(0.632 0.027 285);
@@ -188,8 +207,8 @@
   --chart-marker-foreground: var(--foreground);
   --chart-marker-badge-background: var(--foreground);
   --chart-marker-badge-foreground: var(--background);
-  --chart-segment-background: color-mix(in oklch, var(--brand) 8%, transparent);
-  --chart-segment-line: color-mix(in oklch, var(--brand) 45%, transparent);
+  --chart-segment-background: color-mix(in oklab, var(--brand) 8%, transparent);
+  --chart-segment-line: color-mix(in oklab, var(--brand) 45%, transparent);
   --chart-tooltip-background: var(--popover);
   --chart-tooltip-foreground: var(--popover-foreground);
   --chart-tooltip-muted: var(--muted-foreground);
@@ -251,6 +270,21 @@
     /* Lo que recibe el foco no debe quedar debajo del encabezado fijo. */
     scroll-padding-top: var(--page-top);
     scroll-padding-bottom: 5rem;
+    /* Sin jalar para recargar: se llevaría la conversación del chat. */
+    overscroll-behavior-y: contain;
+  }
+  a,
+  button,
+  label {
+    /* Responde al primer toque, sin esperar a ver si viene un segundo. */
+    touch-action: manipulation;
+  }
+  @media (pointer: coarse) {
+    button {
+      /* Dejar el dedo puesto en un botón no selecciona su texto. */
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
   }
   * {
     @apply border-border outline-ring/50;
@@ -309,13 +343,15 @@
    */
   .page-header,
   .tab-bar {
-    background-color: color-mix(in oklch, var(--background) 80%, transparent);
+    background-color: color-mix(in oklab, var(--background) 80%, transparent);
     backdrop-filter: blur(16px) saturate(1.5);
   }
 
   /* La línea aparece cuando hay contenido pasando por debajo. Va por CSS y no
      con un listener de scroll; sin soporte, queda siempre visible. */
   .page-header {
+    height: var(--header-height);
+    padding-top: env(safe-area-inset-top, 0px);
     border-bottom: 1px solid var(--border);
   }
 
@@ -346,13 +382,63 @@
   }
 }
 
+@layer components {
+  /*
+   * Todo lo que flota: menús, popovers, tooltips, diálogos, hojas y su velo.
+   * Son transiciones y no keyframes, así que cerrar a medio abrir regresa desde
+   * donde va. Radix sólo espera a que termine una `animation` antes de
+   * desmontar: `float-exit` no mueve nada, le da el tiempo de la salida.
+   */
+  .float {
+    --float-in: 150ms;
+    --float-out: 100ms;
+    --float-ease: var(--ease-out);
+    /* De dónde llega y a dónde se va. */
+    --float-away: scale(0.97);
+    --float-fade: 0;
+
+    transition-property: opacity, transform;
+    transition-duration: var(--float-in);
+    transition-timing-function: var(--float-ease);
+
+    @starting-style {
+      opacity: var(--float-fade);
+      transform: var(--float-away);
+    }
+
+    &[data-state="closed"] {
+      opacity: var(--float-fade);
+      transform: var(--float-away);
+      transition-duration: var(--float-out);
+      animation: float-exit var(--float-out);
+    }
+
+    /* Sin desplazamientos: sólo aparece y desaparece. */
+    @media (prefers-reduced-motion: reduce) {
+      --float-in: 150ms !important;
+      --float-out: 100ms !important;
+      --float-away: none !important;
+      --float-fade: 0 !important;
+      transition-property: opacity;
+    }
+  }
+
+  @keyframes float-exit {
+    to {
+      visibility: visible;
+    }
+  }
+}
+
 @layer utilities {
-  /* Respeta la barra de gestos de iOS en la navegación inferior. */
+  /* La página llega hasta el borde de la pantalla: su contenido respeta la
+     cámara, las esquinas y la barra de gestos. */
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
-  .mb-safe {
-    margin-bottom: env(safe-area-inset-bottom, 0px);
+  .px-safe {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
   }
 
   /* Contorno neutro para fotos: negro puro en claro y blanco puro en oscuro.

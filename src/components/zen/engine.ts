@@ -90,6 +90,8 @@ export function createZenEngine(
     alpha: false,
     antialias: false,
     powerPreference: "low-power",
+    // Pintada por el procesador traba la página; ahí queda el fondo liso.
+    failIfMajorPerformanceCaveat: true,
   });
   const probe = document
     .createElement("canvas")

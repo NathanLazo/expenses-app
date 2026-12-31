@@ -111,9 +111,11 @@ function BarXAxisLabel({
 }
 
 export function BarXAxis(props: BarXAxisProps) {
-  const { containerRef, barScale, orientation } = useChartStable();
+  const { containerRef, barScale, orientation, chartPhase } = useChartStable();
   const container = useChartPortalContainer(containerRef);
-  if (!container) {
+  // Zen Expenses: the loading domain is a placeholder, and its labels would
+  // read as data.
+  if (!container || chartPhase === "loading") {
     return null;
   }
 

@@ -1,6 +1,6 @@
 import "~/styles/globals.css";
 
-import { type Metadata } from "next";
+import { type Metadata, type Viewport } from "next";
 import { Space_Grotesk } from "next/font/google";
 
 import { Providers } from "~/components/providers";
@@ -17,7 +17,8 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    // "black-translucent" escribe la hora en blanco también sobre fondo claro.
+    statusBarStyle: "default",
     title: siteConfig.name,
     startupImage: ["/icons/launchericon-512x512.png"],
   },
@@ -47,6 +48,15 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // De borde a borde: el contenido se aparta con `env(safe-area-inset-*)`.
+  viewportFit: "cover",
+  // El teclado encoge la página en vez de taparla.
+  interactiveWidget: "resizes-content",
 };
 
 /*

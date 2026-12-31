@@ -8,9 +8,11 @@ import { usePageAction } from "~/components/layout/page-actions";
 /** Marca el buscador de la página para que `/` lo enfoque. */
 export const PAGE_SEARCH_PROPS = { "data-page-search": "" } as const;
 
+/** El campo de algo que ya se está cerrando no cuenta. */
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
-  (target.isContentEditable || target.matches("input, textarea, select"));
+  (target.isContentEditable || target.matches("input, textarea, select")) &&
+  !target.closest("[role=dialog][data-state=closed]");
 
 const hasLayerOpen = () =>
   document.querySelector(

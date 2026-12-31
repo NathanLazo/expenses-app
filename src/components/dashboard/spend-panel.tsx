@@ -97,7 +97,11 @@ export function SpendPanel({
       ? monthlyBudget
       : null;
 
-  const hasPrevious = (overview?.previousSpent ?? 0) > 0;
+  // Mientras carga se aparta el lugar de la leyenda completa.
+  const hasPrevious = !overview || overview.previousSpent > 0;
+  const hasUpcoming = overview
+    ? days.some(({ expected }) => expected !== null)
+    : isCurrentPeriod;
   const legend: LegendItem[] = [
     {
       label: capitalize(isMonth ? name : "Este periodo"),
@@ -112,7 +116,7 @@ export function SpendPanel({
           },
         ]
       : []),
-    ...(days.some(({ expected }) => expected !== null)
+    ...(hasUpcoming
       ? [
           {
             label: "Con cobros pendientes",
@@ -167,7 +171,10 @@ export function SpendPanel({
           previous: hasPrevious ? capitalize(previousName) : null,
         }}
       />
-      <ChartLegend items={legend} className="px-2 pt-1 pb-2" />
+      <ChartLegend
+        items={legend}
+        className="min-h-12 content-start px-2 pt-1 pb-2 @md:min-h-0"
+      />
     </HeroPanel>
   );
 }
@@ -263,7 +270,7 @@ function IncomeStat({ overview }: { overview: Overview | null }) {
             `${count} ingresos`
           )
         ) : canWrite ? (
-          <TextLink href={createHref("/income")}>Registrar ingreso</TextLink>
+          <TextLink href={createHref("/income")}>Nuevo ingreso</TextLink>
         ) : (
           "Sin ingresos en el periodo"
         )

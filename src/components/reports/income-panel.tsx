@@ -70,7 +70,7 @@ export function IncomePanel({
           action={
             canWrite ? (
               <Button asChild size="sm" variant="outline">
-                <Link href={createHref("/income")}>Registrar ingreso</Link>
+                <Link href={createHref("/income")}>Nuevo ingreso</Link>
               </Button>
             ) : null
           }

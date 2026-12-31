@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData } from "@tanstack/react-query";
-import { ChartColumnBig } from "lucide-react";
+import { ChartColumnBig, Plus } from "lucide-react";
 import { useState } from "react";
 
 import { EmptyState } from "~/components/common/empty-state";
@@ -149,7 +149,8 @@ function ReportsView({
             action={
               canWrite ? (
                 <Button size="sm" onClick={() => openCreate()}>
-                  Registrar gasto
+                  <Plus />
+                  Nuevo gasto
                 </Button>
               ) : null
             }

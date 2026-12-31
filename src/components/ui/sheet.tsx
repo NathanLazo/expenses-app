@@ -37,7 +37,7 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50",
+        "float fixed inset-0 z-50 bg-black/50 [--float-away:none] [--float-ease:var(--ease-drawer)] [--float-in:400ms] [--float-out:250ms]",
         className
       )}
       {...props}
@@ -65,15 +65,15 @@ function SheetContent({
         ref={content}
         data-slot="sheet-content"
         className={cn(
-          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 shadow-lg ease-drawer outline-none data-[state=closed]:duration-250 data-[state=open]:duration-400",
+          "float bg-background fixed z-50 flex flex-col gap-4 shadow-lg outline-none [--float-fade:1] [--float-ease:var(--ease-drawer)] [--float-in:400ms] [--float-out:250ms]",
           side === "right" &&
-            "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm",
+            "[--float-away:translateX(100%)] inset-y-0 right-0 h-full w-3/4 border-l sm:max-w-sm",
           side === "left" &&
-            "data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left inset-y-0 left-0 h-full w-3/4 border-r sm:max-w-sm",
+            "[--float-away:translateX(-100%)] inset-y-0 left-0 h-full w-3/4 border-r sm:max-w-sm",
           side === "top" &&
-            "data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top inset-x-0 top-0 h-auto border-b",
+            "[--float-away:translateY(-100%)] inset-x-0 top-0 h-auto border-b",
           side === "bottom" &&
-            "data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom inset-x-0 bottom-0 h-auto rounded-t-xl border-t *:data-[slot=sheet-header]:touch-none *:data-[slot=sheet-header]:pt-6 *:data-[slot=sheet-header]:select-none",
+            "[--float-away:translateY(100%)] px-safe inset-x-0 bottom-0 h-auto rounded-t-xl border-t *:data-[slot=sheet-header]:touch-none *:data-[slot=sheet-header]:pt-6 *:data-[slot=sheet-header]:select-none",
           className
         )}
         {...(side === "bottom" ? handlers : null)}

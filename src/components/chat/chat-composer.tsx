@@ -225,7 +225,7 @@ export function ChatComposer({
           enterKeyHint="send"
           disabled={isDisabled}
           placeholder={placeholder}
-          className="placeholder:text-muted-foreground md:text-title field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-3 text-base leading-6 outline-none disabled:cursor-not-allowed md:leading-6"
+          className="placeholder:text-muted-foreground md:text-title field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-3 text-base leading-6 outline-none disabled:cursor-not-allowed md:leading-6 pointer-coarse:text-base"
         />
 
         <ComposerButton

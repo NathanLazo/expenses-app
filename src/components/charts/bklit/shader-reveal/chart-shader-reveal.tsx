@@ -269,7 +269,6 @@ export function ChartShaderReveal(
       dpr: v.dpr,
       time: STILL_TIME,
       settle: 0,
-      effect: v.effect,
       fx: resolveFx(v.effect, v.fx),
       maskRect: [0, 0, width, height],
       hover: [0, 0, 0],
@@ -396,7 +395,6 @@ export function ChartShaderReveal(
       dpr: v.dpr,
       time: (now - mountedAt.current) / 1000,
       settle,
-      effect: v.effect,
       fx: resolveFx(v.effect, v.fx),
       maskRect,
       hover: [hoverBoxes[0] ?? 0, hoverBoxes[1] ?? 0, pointer.current.presence],
@@ -454,7 +452,7 @@ export function ChartShaderReveal(
     }
     let created: ShaderRevealRenderer | null = null;
     try {
-      created = createShaderRevealRenderer(canvas);
+      created = createShaderRevealRenderer(canvas, light.effect);
     } catch (error) {
       console.warn(error);
       setGlFailed(true);
@@ -474,7 +472,7 @@ export function ChartShaderReveal(
         rendererRef.current = null;
       }
     };
-  }, [canvas]);
+  }, [canvas, light.effect]);
 
   // Re-evaluate on effect / phase changes: start the particles' resting loop
   // (or draw their still frame), or clear them when they no longer apply.

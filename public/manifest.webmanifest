@@ -5,8 +5,8 @@
     "start_url": "/",
     "display": "standalone",
     "orientation": "portrait",
-    "background_color": "#0a0a0a",
-    "theme_color": "#0a0a0a",
+    "background_color": "#111115",
+    "theme_color": "#111115",
     "dir": "ltr",
     "lang": "es-MX",
     "scope": "/",
@@ -57,7 +57,7 @@
             "name": "Nuevo gasto",
             "short_name": "Gasto",
             "description": "Registrar un gasto rápidamente",
-            "url": "/expenses?action=new",
+            "url": "/expenses?nuevo=1",
             "icons": [
                 {
                     "src": "/icons/launchericon-96x96.png",

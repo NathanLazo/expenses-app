@@ -56,7 +56,7 @@ export function Page({
 
   return (
     <>
-      <header className="page-header sticky top-0 z-10 flex h-(--header-height) shrink-0 items-center gap-2 px-4 md:top-2 md:pr-4 md:pl-2">
+      <header className="page-header sticky top-0 z-10 flex shrink-0 items-center gap-2 px-4 md:top-2 md:pr-4 md:pl-2">
         <SidebarTrigger className="text-muted-foreground hidden md:inline-flex" />
 
         <div className="flex min-w-0 items-center gap-1">

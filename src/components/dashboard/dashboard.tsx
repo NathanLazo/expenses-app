@@ -3,6 +3,7 @@
 import { ArrowRight, Plus, Receipt, Repeat2, Tags } from "lucide-react";
 import { keepPreviousData } from "@tanstack/react-query";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 import { CategoryBars } from "~/components/charts/category-bars";
 import { EmptyState } from "~/components/common/empty-state";
@@ -17,6 +18,7 @@ import { Page } from "~/components/layout/page";
 import { usePeriod } from "~/components/providers/period-provider";
 import { PendingCharges } from "~/components/subscriptions/pending-charges";
 import { Button } from "~/components/ui/button";
+import { Skeleton } from "~/components/ui/skeleton";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { createHref } from "~/hooks/use-create-param";
@@ -78,6 +80,7 @@ function DashboardView({
   const { formatAmount, formatPercent } = useAppSettings();
   const { canWrite } = useWorkspace();
   const { openCreate } = useExpenseDialog();
+  const router = useRouter();
 
   const spending = overview?.categories.filter(({ total }) => total > 0) ?? [];
   const top = spending.slice(0, TOP_CATEGORIES);
@@ -92,7 +95,14 @@ function DashboardView({
     <Page
       title="Inicio"
       hasPeriod
-      action={{ label: "Nuevo gasto", onSelect: () => openCreate() }}
+      action={
+        isEmptyWorkspace
+          ? {
+              label: "Nueva categoría",
+              onSelect: () => router.push(createHref("/categories")),
+            }
+          : { label: "Nuevo gasto", onSelect: () => openCreate() }
+      }
     >
       {hasFailed && onRetry ? (
         <div className="surface">
@@ -106,8 +116,11 @@ function DashboardView({
             description="Los gastos se agrupan por categoría, y cada una puede tener su propio límite."
             action={
               canWrite ? (
-                <Button asChild size="sm">
-                  <Link href={createHref("/categories")}>Crear categoría</Link>
+                <Button asChild size="sm" variant="outline">
+                  <Link href={createHref("/categories")}>
+                    <Plus />
+                    Nueva categoría
+                  </Link>
                 </Button>
               ) : null
             }
@@ -143,7 +156,9 @@ function DashboardView({
               }
               actions={<MoreLink href="/reports">Reportes</MoreLink>}
               footer={
-                spending.length > top.length ? (
+                !overview ? (
+                  <Skeleton className="h-4 w-44" />
+                ) : spending.length > top.length ? (
                   <span className="tabular-nums">
                     {`Estas ${top.length} suman ${formatPercent(topShare)} del gasto`}
                   </span>
@@ -180,7 +195,9 @@ function DashboardView({
                   <MoreLink href="/subscriptions">Suscripciones</MoreLink>
                 }
                 footer={
-                  pending > 0 && overview ? (
+                  !overview ? (
+                    <Skeleton className="h-4 w-44" />
+                  ) : pending > 0 ? (
                     <>
                       <span>
                         {pending === 1
@@ -211,7 +228,8 @@ function DashboardView({
                       canWrite ? (
                         <Button asChild size="sm" variant="outline">
                           <Link href={createHref("/subscriptions")}>
-                            Agregar suscripción
+                            <Plus />
+                            Nueva suscripción
                           </Link>
                         </Button>
                       ) : null
@@ -227,7 +245,7 @@ function DashboardView({
             actions={<MoreLink href="/expenses">Gastos</MoreLink>}
           >
             {!overview ? (
-              <RowsSkeleton />
+              <RowsSkeleton rows={6} />
             ) : overview.recent.length > 0 ? (
               <ul className="divide-y">
                 {overview.recent.map((expense) => (
@@ -247,7 +265,7 @@ function DashboardView({
                       onClick={() => openCreate()}
                     >
                       <Plus />
-                      Registrar gasto
+                      Nuevo gasto
                     </Button>
                   ) : null
                 }

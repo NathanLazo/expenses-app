@@ -135,7 +135,7 @@ export function useSubscriptionDialogs(
             description="Cada cobro se registra como gasto en la categoría que elijas."
             action={
               <Button asChild size="sm" onClick={closeForm}>
-                <Link href={createHref("/categories")}>Crear categoría</Link>
+                <Link href={createHref("/categories")}>Nueva categoría</Link>
               </Button>
             }
           />

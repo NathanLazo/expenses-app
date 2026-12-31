@@ -123,10 +123,12 @@ export function ChargeCalendar({
             // Cada celda dibuja su línea derecha y la de abajo; el margen
             // recorta las que caen en el borde del panel.
             "-mr-px -mb-px grid flex-1 auto-rows-fr grid-cols-7",
+            // Parte de media opacidad: al pasar varios meses seguidos no
+            // parpadea.
             travel.direction !== 0 &&
-              "animate-in fade-in-0 duration-200 ease-out",
-            travel.direction > 0 && "motion-safe:slide-in-from-right-3",
-            travel.direction < 0 && "motion-safe:slide-in-from-left-3",
+              "transition-[opacity,translate] duration-200 ease-out starting:opacity-50",
+            travel.direction > 0 && "motion-safe:starting:translate-x-2",
+            travel.direction < 0 && "motion-safe:starting:-translate-x-2",
           )}
         >
           <Blanks count={lead} />

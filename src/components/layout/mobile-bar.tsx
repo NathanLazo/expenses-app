@@ -36,7 +36,7 @@ import { THEMES } from "~/lib/themes";
 import { cn } from "~/lib/utils";
 
 const TAB_CLASS =
-  "flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 rounded-md text-[0.6875rem] font-medium transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50";
+  "flex h-full w-full min-w-0 flex-col items-center justify-center gap-1 rounded-md text-[0.6875rem] font-medium transition-colors duration-150 outline-none active:text-foreground focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50";
 
 /**
  * Barra inferior del teléfono. El botón central ejecuta la acción principal de
@@ -69,7 +69,7 @@ export function MobileBar() {
   return (
     <nav
       aria-label="Secciones"
-      className="tab-bar pb-safe fixed inset-x-0 bottom-0 z-40 border-t md:hidden"
+      className="tab-bar px-safe pb-safe fixed inset-x-0 bottom-0 z-40 border-t md:hidden"
     >
       <div className="grid h-14 grid-cols-5 items-center px-2">
         {TAB_ITEMS.start.map(tab)}

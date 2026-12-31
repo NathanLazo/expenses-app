@@ -139,7 +139,7 @@ export function ExpenseDialogProvider({
             description="Los gastos se organizan por categoría. Con una basta para empezar."
             action={
               <Button asChild size="sm" onClick={closeForm}>
-                <Link href={createHref("/categories")}>Crear categoría</Link>
+                <Link href={createHref("/categories")}>Nueva categoría</Link>
               </Button>
             }
           />

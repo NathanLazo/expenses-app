@@ -125,10 +125,12 @@ function resolveTickLabelColor(
 }
 
 export function YAxis(props: YAxisProps) {
-  const { containerRef, orientation, barScale } = useChartStable();
+  const { containerRef, orientation, barScale, chartPhase } = useChartStable();
 
   const container = useChartPortalContainer(containerRef);
-  if (!container) {
+  // Zen Expenses: the loading domain is a placeholder, and its labels would
+  // read as data.
+  if (!container || chartPhase === "loading") {
     return null;
   }
   // Horizontal bar charts put the value scale along x; its axis is
