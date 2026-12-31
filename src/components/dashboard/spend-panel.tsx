@@ -1,10 +1,12 @@
 "use client";
 
+import { TrendingUp } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useMemo, useState } from "react";
 
 import { ChartLegend, type LegendItem } from "~/components/charts/chart-legend";
 import { Delta } from "~/components/common/delta";
+import { EmptyState } from "~/components/common/empty-state";
 import { HeroPanel } from "~/components/common/hero-panel";
 import { InfoHint } from "~/components/common/info-hint";
 import { MoneyFigure } from "~/components/common/money";
@@ -162,20 +164,32 @@ export function SpendPanel({
         </>
       }
     >
-      <SpendPaceChart
-        days={days}
-        budget={budgetLine}
-        isLoading={!overview}
-        onActiveChange={onActiveChange}
-        names={{
-          actual: capitalize(name),
-          previous: hasPrevious ? capitalize(previousName) : null,
-        }}
-      />
-      <ChartLegend
-        items={legend}
-        className="min-h-12 content-start px-2 pt-1 pb-2 @md:min-h-0"
-      />
+      {overview && highest === 0 ? (
+        // Una línea en cero necesitaría una escala inventada.
+        <EmptyState
+          icon={TrendingUp}
+          title="Nada que comparar"
+          description="No hay gastos en este periodo ni en el anterior."
+          className="h-56 @md:h-51 @2xl:h-71"
+        />
+      ) : (
+        <>
+          <SpendPaceChart
+            days={days}
+            budget={budgetLine}
+            isLoading={!overview}
+            onActiveChange={onActiveChange}
+            names={{
+              actual: capitalize(name),
+              previous: hasPrevious ? capitalize(previousName) : null,
+            }}
+          />
+          <ChartLegend
+            items={legend}
+            className="min-h-12 content-start px-2 pt-1 pb-2 @md:min-h-0"
+          />
+        </>
+      )}
     </HeroPanel>
   );
 }

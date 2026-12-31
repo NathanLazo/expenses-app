@@ -18,7 +18,7 @@ function Thumb({ index, count }: { index: number; count: number }) {
     <span
       aria-hidden
       className={cn(
-        "bg-card absolute inset-y-0.5 left-0.5 rounded-sm border transition-transform duration-200 ease-out motion-reduce:transition-none",
+        "bg-card glide absolute inset-y-0.5 left-0.5 rounded-sm border duration-200 ease-out",
         index < 0 && "invisible",
       )}
       style={{

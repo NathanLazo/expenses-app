@@ -92,6 +92,8 @@ export function hasExpenseDescription(expense: { description: string | null }) {
 
 /** Con más de medio año de distancia, un día sin su año se presta a confusión. */
 const NEEDS_YEAR_AFTER_DAYS = 183;
+const needsYear = (day: CivilDate, today: CivilDate) =>
+  Math.abs(civilDaysBetween(today, day)) > NEEDS_YEAR_AFTER_DAYS;
 
 /** "Hoy", "Ayer", "lunes 28 de diciembre"; en corto, "lun 28 dic". */
 export function formatDayLabel(
@@ -103,7 +105,7 @@ export function formatDayLabel(
   if (day === addCivilDays(today, -1)) return "Ayer";
   if (day === addCivilDays(today, 1)) return "Mañana";
 
-  const isFar = Math.abs(civilDaysBetween(today, day)) > NEEDS_YEAR_AFTER_DAYS;
+  const isFar = needsYear(day, today);
   const pattern = isShort
     ? isFar
       ? "d MMM yyyy"
@@ -114,9 +116,13 @@ export function formatDayLabel(
   return format(civilToLocal(day), pattern, { locale: es });
 }
 
-/** "14 de diciembre" */
-export const formatDayOfMonth = (day: CivilDate) =>
-  format(civilToLocal(day), "d 'de' MMMM", { locale: es });
+/** "14 de diciembre". Con `today`, lleva el año si queda lejos. */
+export const formatDayOfMonth = (day: CivilDate, today?: CivilDate) =>
+  format(
+    civilToLocal(day),
+    today && needsYear(day, today) ? "d 'de' MMMM 'de' yyyy" : "d 'de' MMMM",
+    { locale: es },
+  );
 
 /** "15 de noviembre al 14 de diciembre", con `endsOn` ya fuera del rango. */
 export function formatLongRange(startsOn: CivilDate, endsOn: CivilDate) {

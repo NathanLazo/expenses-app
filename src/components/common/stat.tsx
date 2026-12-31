@@ -6,6 +6,7 @@ type StatProps = {
   label: string;
   /** Un `<InfoHint>` junto al nombre. */
   hint?: React.ReactNode;
+  /** `null` si todavía no hay una; la nota dice cómo tenerla. */
   value: React.ReactNode;
   note?: React.ReactNode;
   isLoading?: boolean;
@@ -39,9 +40,12 @@ export function Stat({
           </dd>
         ) : null}
       </div>
-      <dd className="text-figure h-7 shrink-0 font-medium">
-        {isLoading ? <Skeleton className="h-7 w-28" /> : value}
-      </dd>
+      {/* Sin cifra manda la nota; un renglón vacío parecería un error. */}
+      {isLoading || value !== null ? (
+        <dd className="text-figure h-7 shrink-0 font-medium">
+          {isLoading ? <Skeleton className="h-7 w-28" /> : value}
+        </dd>
+      ) : null}
     </div>
   );
 }

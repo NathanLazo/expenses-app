@@ -307,7 +307,7 @@ export function NewSubscription({
         title={input.name}
         detail={
           category ? (
-            `${category.name}, ${recurrenceLabel(rule).toLowerCase()} desde el ${formatDayOfMonth(input.firstOn)}`
+            `${category.name}, ${recurrenceLabel(rule).toLowerCase()} desde el ${formatDayOfMonth(input.firstOn, today)}`
           ) : (
             <Pending />
           )

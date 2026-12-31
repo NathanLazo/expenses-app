@@ -11,6 +11,7 @@ import { ErrorState } from "~/components/common/error-state";
 import { InfoHint } from "~/components/common/info-hint";
 import { Panel } from "~/components/common/panel";
 import { SpendPanel } from "~/components/dashboard/spend-panel";
+import { StartPanel } from "~/components/dashboard/start-panel";
 import { useExpenseDialog } from "~/components/expenses/expense-dialog-provider";
 import { RowsSkeleton } from "~/components/common/list-row";
 import { ExpenseRow } from "~/components/expenses/expense-list";
@@ -126,6 +127,8 @@ function DashboardView({
             }
           />
         </div>
+      ) : overview?.isNew ? (
+        <StartPanel canWrite={canWrite} onCreate={() => openCreate()} />
       ) : (
         <div
           aria-busy={isStale}

@@ -111,8 +111,9 @@ montos bailan.
 **Movimiento.** Depende de la frecuencia: lo que se repite todo el día no se
 anima. Las duraciones de 400ms de `DESIGN.md` se quedaron sólo en las hojas.
 
-- Con el teclado nada se anima. `src/lib/input-mode.ts` deja en
-  `<html data-input>` con qué se maneja la app y los estilos lo leen.
+- Con el teclado nada se anima, salvo los 200ms de las gráficas.
+  `src/lib/input-mode.ts` deja en `<html data-input>` con qué se maneja la app y
+  los estilos lo leen.
 - Lo que flota (menús, popovers, tooltips, diálogos, hojas) lleva `.float`; las
   barras y marcas que cambian de valor, `.glide`. No escribas transiciones
   propias para eso.

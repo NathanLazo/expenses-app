@@ -2,8 +2,7 @@
 
 import { Check, Loader2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { ErrorState } from "~/components/common/error-state";
@@ -15,6 +14,7 @@ import { usePeriod } from "~/components/providers/period-provider";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { useAppSettings } from "~/hooks/use-app-settings";
+import { useUrlParam } from "~/hooks/use-url-param";
 import { withToasts } from "~/lib/api-errors";
 import { type CivilDate, civilDaysBetween, civilToday } from "~/lib/civil-date";
 import { formatCurrency, formatDayOfMonth } from "~/lib/format";
@@ -39,13 +39,9 @@ const INCLUDED = [
   "Reportes, presupuestos y apartado de IVA",
 ];
 
-export function Billing({
-  isBackFromCheckout,
-}: {
-  isBackFromCheckout: boolean;
-}) {
+export function Billing() {
   const { data, isLoading, refetch } = api.useBilling.getOverview.useQuery();
-  const isConfirming = useCheckoutReturn(isBackFromCheckout);
+  const isConfirming = useCheckoutReturn();
 
   if (isLoading) return <BillingSkeleton />;
 
@@ -70,9 +66,7 @@ export function Billing({
 }
 
 /** Al volver de pagar se le pregunta a Stripe en lugar de esperar su aviso. */
-function useCheckoutReturn(isBack: boolean) {
-  const router = useRouter();
-  const hasAsked = useRef(false);
+function useCheckoutReturn() {
   const refresh = api.useBilling.refresh.useMutation(
     withToasts({
       error: "No se pudo confirmar el pago",
@@ -83,15 +77,7 @@ function useCheckoutReturn(isBack: boolean) {
       },
     }),
   );
-  const { mutate } = refresh;
-
-  useEffect(() => {
-    if (!isBack || hasAsked.current) return;
-    hasAsked.current = true;
-    mutate();
-    // Sin el parámetro, recargar la página no vuelve a dar las gracias.
-    router.replace("/settings/billing", { scroll: false });
-  }, [isBack, mutate, router]);
+  useUrlParam("pago", () => refresh.mutate());
 
   return refresh.isPending;
 }
@@ -103,7 +89,8 @@ function describePlan(
   today: CivilDate,
   timeZone: string | null,
 ): PlanCopy {
-  const dayOf = (date: Date) => formatDayOfMonth(civilToday(timeZone, date));
+  const dayOf = (date: Date) =>
+    formatDayOfMonth(civilToday(timeZone, date), today);
 
   switch (access.reason) {
     case "EXEMPT":
@@ -165,7 +152,6 @@ function describePlan(
         return {
           title: end ? `Se cancela el ${end}` : "Cancelación programada",
           body: "Hasta entonces todo sigue igual. Después queda en modo lectura.",
-          isWarning: true,
         };
       }
       return {

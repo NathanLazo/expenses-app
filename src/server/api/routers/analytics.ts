@@ -64,6 +64,17 @@ async function readSeries(
   return { cycleStartDay, cycles, span: { gte: first.from, lt: last.to } };
 }
 
+/** ¿Nadie ha registrado nada en este espacio? */
+async function isUntouched(db: PrismaClient, workspaceId: string) {
+  const query = { where: { workspaceId }, select: { id: true } };
+  const found = await Promise.all([
+    db.expense.findFirst(query),
+    db.income.findFirst(query),
+    db.recurringExpense.findFirst(query),
+  ]);
+  return found.every((row) => row === null);
+}
+
 export const useAnalytics = createTRPCRouter({
   /**
    * Todo lo que pinta la pantalla de inicio, en una sola consulta: así aparece
@@ -190,7 +201,18 @@ export const useAnalytics = createTRPCRouter({
             ]),
           );
 
+          const hasRows = [
+            daily,
+            previousDaily,
+            incomes,
+            previousIncomes,
+            nextCharges,
+          ].some((rows) => rows.length > 0);
+
           return {
+            /** Un espacio sin estrenar. Sólo se averigua si no hay nada que
+             *  mostrar. */
+            isNew: !hasRows && (await isUntouched(ctx.db, workspaceId)),
             spent: sumAmounts(daily),
             expenseCount: daily.length,
             previousSpent: sumAmounts(previousDaily),

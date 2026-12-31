@@ -10,19 +10,12 @@ export const metadata: Metadata = buildRouteMetadata({
   path: "/settings/billing",
 });
 
-export default async function BillingPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ pago?: string }>;
-}) {
-  const [{ pago }] = await Promise.all([
-    searchParams,
-    api.useBilling.getOverview.prefetch(),
-  ]);
+export default async function BillingPage() {
+  await api.useBilling.getOverview.prefetch();
 
   return (
     <HydrateClient>
-      <Billing isBackFromCheckout={pago === "listo"} />
+      <Billing />
     </HydrateClient>
   );
 }

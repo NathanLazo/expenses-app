@@ -156,10 +156,10 @@ function MemberRow({
     <li className={ROW_CLASS}>
       <MemberAvatar person={member} className="size-8" />
       <div className="min-w-0 flex-1">
-        <p className="text-ui flex gap-1">
-          <span className="line-clamp-2 font-medium wrap-anywhere">{name}</span>
+        <p className="text-ui line-clamp-2 font-medium wrap-anywhere">
+          {name}
           {member.isYou ? (
-            <span className="text-muted-foreground shrink-0">(tú)</span>
+            <span className="text-muted-foreground font-normal"> (tú)</span>
           ) : null}
         </p>
         <p className="text-muted-foreground line-clamp-2 text-xs">

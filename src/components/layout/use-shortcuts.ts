@@ -68,8 +68,10 @@ export function useShortcuts(handlers: {
   }, []);
 
   useEffect(() => {
+    // En un teléfono las teclas son para escribir, no para manejar la app.
+    const hasMouse = window.matchMedia("(pointer: fine)");
     // Antes que nadie: lo que abra esta misma tecla ya nace sin animación.
-    const onKey = () => setInputMode("keyboard");
+    const onKey = () => setInputMode(hasMouse.matches ? "keyboard" : "pointer");
     const onPointer = () => setInputMode("pointer");
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("pointerdown", onPointer, true);

@@ -421,21 +421,20 @@
     }
   }
 
-  /* Con el teclado nada se anima: quien lo usa repite la acción todo el día. En
-     un teléfono las teclas son para escribir, no para manejar la app. */
-  @media (pointer: fine) {
-    :root[data-input="keyboard"] .float {
-      transition: none;
-      animation: none;
-    }
-  }
-
-  /* Una capa le cede el lugar a otra: la primera no se despide y el velo sigue
-     donde estaba. */
+  /*
+   * Con el teclado nada se anima: quien lo usa repite la acción todo el día. Y
+   * cuando una capa le cede el lugar a otra, la primera no se despide y el velo
+   * sigue donde estaba.
+   *
+   * La animación de salida dura cero en vez de quitarse: Radix espera su final
+   * por nombre. Con `none`, una tecla a media salida la dejaría sin desmontar,
+   * invisible y con la página bloqueada.
+   */
+  :root[data-input="keyboard"] .float,
   :root[data-input="relay"]
     .float:is([data-state="closed"], [data-slot$="-overlay"]) {
     transition: none;
-    animation: none;
+    animation-duration: 0s;
   }
 
   /* Barras y marcas que se deslizan al cambiar su valor. Mientras se escribe
@@ -443,11 +442,12 @@
   .glide {
     transition:
       transform 250ms var(--ease-in-out),
+      translate 250ms var(--ease-in-out),
       clip-path 250ms var(--ease-in-out),
       opacity 150ms var(--ease-out);
 
     @media (prefers-reduced-motion: reduce) {
-      transition-property: opacity;
+      transition: opacity 150ms var(--ease-out);
     }
   }
   :root[data-input="keyboard"] .glide {
@@ -514,6 +514,10 @@
 
     @starting-style {
       opacity: 0;
+    }
+
+    [data-quiet] & {
+      transition: none;
     }
   }
 
