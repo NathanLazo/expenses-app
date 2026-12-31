@@ -8,6 +8,7 @@ import { z } from "zod";
 
 import type { LimitChartCycle } from "~/components/charts/limit-chart";
 import { AddFieldButton } from "~/components/forms/add-field-button";
+import { amountField } from "~/components/forms/amount-field";
 import { FormFooter } from "~/components/forms/form-footer";
 import {
   IdentityFields,
@@ -27,7 +28,7 @@ import {
 import { ModalBody } from "~/components/ui/responsive-modal";
 import { Textarea } from "~/components/ui/textarea";
 import { useAppSettings } from "~/hooks/use-app-settings";
-import { amountField, amountToText, parseAmount } from "~/lib/amount";
+import { amountToText, parseAmount } from "~/lib/amount";
 import type { CategoryWithStats } from "~/lib/api-types";
 
 const LimitChart = dynamic(() => import("~/components/charts/limit-chart"), {

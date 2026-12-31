@@ -13,20 +13,25 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "~/components/common/confirm-dialog";
 import { EmptyState } from "~/components/common/empty-state";
-import {
-  type ExpenseDraft,
-  ExpenseForm,
-  type ExpenseSubmitValues,
+import type {
+  ExpenseDraft,
+  ExpenseSubmitValues,
 } from "~/components/expenses/expense-form";
+import { FormSkeleton, lazyForm } from "~/components/forms/lazy-form";
 import { Button } from "~/components/ui/button";
-import { ModalBody, ResponsiveModal } from "~/components/ui/responsive-modal";
-import { Skeleton } from "~/components/ui/skeleton";
+import { ResponsiveModal } from "~/components/ui/responsive-modal";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { createHref } from "~/hooks/use-create-param";
 import { withToasts } from "~/lib/api-errors";
 import type { ExpenseWithCategory } from "~/lib/api-types";
 import { formatExpenseTitle } from "~/lib/format";
 import { api } from "~/trpc/react";
+
+const ExpenseForm = lazyForm(() =>
+  import("~/components/expenses/expense-form").then(
+    (module) => module.ExpenseForm,
+  ),
+);
 
 type ExpenseDialogContextValue = {
   openCreate: (draft?: ExpenseDraft) => void;
@@ -127,11 +132,7 @@ export function ExpenseDialogProvider({
         title={expense ? "Editar gasto" : "Nuevo gasto"}
       >
         {isLoading ? (
-          <ModalBody aria-hidden>
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-20 w-full" />
-            <Skeleton className="h-9 w-full" />
-          </ModalBody>
+          <FormSkeleton />
         ) : categories.length === 0 ? (
           <EmptyState
             icon={Tags}

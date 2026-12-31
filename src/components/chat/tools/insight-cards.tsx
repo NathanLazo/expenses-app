@@ -6,7 +6,7 @@ import { useCallback, useState } from "react";
 
 import { BarRow } from "~/components/charts/bar-row";
 import { CategoryBars } from "~/components/charts/category-bars";
-import { ChartLegend } from "~/components/charts/chart-kit";
+import { ChartLegend } from "~/components/charts/chart-legend";
 import { ResultCard, StatusLine } from "~/components/chat/tools/tool-shell";
 import { useCycleOpener } from "~/components/chat/tools/use-cycle-opener";
 import { TaxReserveFigures } from "~/components/reports/tax-reserve-panel";

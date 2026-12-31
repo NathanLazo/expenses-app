@@ -25,7 +25,7 @@ import {
 } from "~/components/ui/select";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
-import { amountField, amountToText, parseAmount } from "~/lib/amount";
+import { amountProblem, amountToText, parseAmount } from "~/lib/amount";
 import { buildCycleSeries } from "~/lib/cycles";
 import { CURRENCIES, formatLongRange } from "~/lib/format";
 import { THEMES } from "~/lib/themes";
@@ -227,8 +227,8 @@ function BudgetSetting() {
   const { error, ...field } = useDraft(
     amountToText(monthlyBudget, currency),
     (text) => {
-      const check = amountField(currency).safeParse(text);
-      if (!check.success) return check.error.issues[0]?.message ?? null;
+      const problem = amountProblem(text, currency);
+      if (problem) return problem;
 
       const amount = parseAmount(text, currency) ?? 0;
       const next = amount > 0 ? amount : null;

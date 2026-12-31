@@ -1,6 +1,5 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
 import { Camera, Paperclip, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -113,7 +112,10 @@ export function ReceiptField({
     onUploadingChange?.(true);
 
     try {
-      const optimized = await compressReceiptImage(file);
+      const [optimized, { upload }] = await Promise.all([
+        compressReceiptImage(file),
+        import("@vercel/blob/client"),
+      ]);
 
       if (optimized.size > MAX_RECEIPT_BYTES) {
         toast.error("La foto pesa demasiado", {

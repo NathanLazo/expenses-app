@@ -12,6 +12,8 @@ const withPWA = withPWAInit({
    * cuenta podría encontrarlos. Sin red se enseña `app/~offline`.
    */
   cacheStartUrl: false,
+  dynamicStartUrl: false,
+  customWorkerSrc: "src/service-worker",
   // Recargar al volver la red tiraría lo que se esté escribiendo, y React Query
   // ya se pone al día solo.
   reloadOnOnline: false,
@@ -22,6 +24,8 @@ const withPWA = withPWAInit({
       {
         urlPattern: ({ request }) => request.mode === "navigate",
         handler: "NetworkOnly",
+        // El plugin sólo conecta la página sin conexión a rutas con `options`.
+        options: {},
       },
     ],
   },

@@ -1,6 +1,5 @@
 "use client";
 
-import { upload } from "@vercel/blob/client";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -100,6 +99,7 @@ export function useReceiptAttachments() {
     }
 
     try {
+      const { upload } = await import("@vercel/blob/client");
       const { url } = await upload(receiptPath(workspace.id, photo), photo, {
         access: "public",
         handleUploadUrl: "/api/receipts/upload",

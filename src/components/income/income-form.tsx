@@ -13,6 +13,7 @@ import {
 } from "~/components/expenses/receipt-field";
 import { ReceiptViewer } from "~/components/expenses/receipt-viewer";
 import { AddFieldButton } from "~/components/forms/add-field-button";
+import { amountField } from "~/components/forms/amount-field";
 import { CHIP_CLASS } from "~/components/forms/chip";
 import { DateField } from "~/components/forms/date-field";
 import { FormFooter } from "~/components/forms/form-footer";
@@ -40,7 +41,7 @@ import {
 } from "~/components/ui/select";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { useToday } from "~/hooks/use-today";
-import { amountField, amountToText, parseAmount } from "~/lib/amount";
+import { amountToText, parseAmount } from "~/lib/amount";
 import type { ClientWithTotals } from "~/lib/api-types";
 import { civilMoment, civilToday } from "~/lib/civil-date";
 import {

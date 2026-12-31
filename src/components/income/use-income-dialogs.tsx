@@ -4,10 +4,10 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "~/components/common/confirm-dialog";
-import {
-  type IncomeDraft,
-  IncomeForm,
-  type IncomeSubmitValues,
+import { lazyForm } from "~/components/forms/lazy-form";
+import type {
+  IncomeDraft,
+  IncomeSubmitValues,
 } from "~/components/income/income-form";
 import { ResponsiveModal } from "~/components/ui/responsive-modal";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
@@ -16,6 +16,10 @@ import type { ClientWithTotals, Income } from "~/lib/api-types";
 import { freshColor } from "~/lib/colors";
 import { formatIncomeTitle } from "~/lib/income";
 import { api } from "~/trpc/react";
+
+const IncomeForm = lazyForm(() =>
+  import("~/components/income/income-form").then((module) => module.IncomeForm),
+);
 
 /** Alta, edición y borrado de ingresos. Devuelve los diálogos ya armados para
  *  que la pantalla los ponga una sola vez. */

@@ -7,7 +7,7 @@ import { CategoryIcon } from "~/components/common/category-icon";
 import { ConfirmDialog } from "~/components/common/confirm-dialog";
 import { EmptyState } from "~/components/common/empty-state";
 import { ROW_CLASS, RowTitle } from "~/components/common/list-row";
-import { ClientForm } from "~/components/income/client-form";
+import { lazyForm } from "~/components/forms/lazy-form";
 import { Button } from "~/components/ui/button";
 import { ModalFooter, ResponsiveModal } from "~/components/ui/responsive-modal";
 import { withToasts } from "~/lib/api-errors";
@@ -15,6 +15,10 @@ import type { ClientWithTotals } from "~/lib/api-types";
 import { freshColor } from "~/lib/colors";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
+
+const ClientForm = lazyForm(() =>
+  import("~/components/income/client-form").then((module) => module.ClientForm),
+);
 
 type View = { name: "list" } | { name: "form"; client?: ClientWithTotals };
 

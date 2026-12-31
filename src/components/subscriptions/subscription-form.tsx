@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { SegmentedControl } from "~/components/common/segmented-control";
 import { AddFieldButton } from "~/components/forms/add-field-button";
+import { amountField } from "~/components/forms/amount-field";
 import { CategoryPicker } from "~/components/forms/category-picker";
 import { CountStepper } from "~/components/forms/count-stepper";
 import { DateField } from "~/components/forms/date-field";
@@ -30,7 +31,7 @@ import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { useToday } from "~/hooks/use-today";
-import { amountField, amountToText, parseAmount } from "~/lib/amount";
+import { amountToText, parseAmount } from "~/lib/amount";
 import type { CategoryWithStats, Subscription } from "~/lib/api-types";
 import { addCivilDays, type CivilDate } from "~/lib/civil-date";
 import { formatDayLabel } from "~/lib/format";

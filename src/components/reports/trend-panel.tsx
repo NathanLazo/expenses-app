@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
 
-import { ChartLegend } from "~/components/charts/chart-kit";
+import { ChartLegend } from "~/components/charts/chart-legend";
 import { HeroPanel } from "~/components/common/hero-panel";
 import { InfoHint } from "~/components/common/info-hint";
 import { MoneyFigure } from "~/components/common/money";

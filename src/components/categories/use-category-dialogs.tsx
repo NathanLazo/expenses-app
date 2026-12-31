@@ -3,11 +3,9 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
-import {
-  CategoryForm,
-  type CategorySubmitValues,
-} from "~/components/categories/category-form";
+import type { CategorySubmitValues } from "~/components/categories/category-form";
 import { DeleteCategoryDialog } from "~/components/categories/delete-category-dialog";
+import { lazyForm } from "~/components/forms/lazy-form";
 import { ResponsiveModal } from "~/components/ui/responsive-modal";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { withToasts } from "~/lib/api-errors";
@@ -15,6 +13,12 @@ import type { CategoryHistory, CategoryWithStats } from "~/lib/api-types";
 import { freshColor } from "~/lib/colors";
 import { spentInCycle } from "~/lib/reports";
 import { api } from "~/trpc/react";
+
+const CategoryForm = lazyForm(() =>
+  import("~/components/categories/category-form").then(
+    (module) => module.CategoryForm,
+  ),
+);
 
 /** Alta, edición y borrado de categorías. Devuelve los diálogos ya armados para
  *  que la pantalla los ponga una sola vez. */

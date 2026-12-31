@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useAppSettings } from "~/hooks/use-app-settings";
-import { amountField, parseAmount } from "~/lib/amount";
+import { amountProblem, parseAmount } from "~/lib/amount";
 import { saveOptimistic } from "~/lib/api-errors";
 import type { CategoryWithStats } from "~/lib/api-types";
 import { api } from "~/trpc/react";
@@ -28,10 +28,9 @@ export function useLimitEditing(saved: CategoryWithStats[] | null) {
   const [editing, setEditing] = useState<LimitEditing | null>(null);
 
   const read = (text: string) => {
-    const { success, error } = amountField(currency).safeParse(text);
     const amount = parseAmount(text, currency);
     return {
-      problem: success ? null : (error.issues[0]?.message ?? "Revisa el monto"),
+      problem: amountProblem(text, currency),
       // Vacío o cero es no tener límite.
       limit: amount && amount > 0 ? amount : null,
     };

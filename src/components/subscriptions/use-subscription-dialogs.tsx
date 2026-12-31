@@ -7,19 +7,24 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "~/components/common/confirm-dialog";
 import { EmptyState } from "~/components/common/empty-state";
-import {
-  type SubscriptionDraft,
-  SubscriptionForm,
-  type SubscriptionSubmitValues,
+import { FormSkeleton, lazyForm } from "~/components/forms/lazy-form";
+import type {
+  SubscriptionDraft,
+  SubscriptionSubmitValues,
 } from "~/components/subscriptions/subscription-form";
 import { Button } from "~/components/ui/button";
-import { ModalBody, ResponsiveModal } from "~/components/ui/responsive-modal";
-import { Skeleton } from "~/components/ui/skeleton";
+import { ResponsiveModal } from "~/components/ui/responsive-modal";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { createHref } from "~/hooks/use-create-param";
 import { errorMessage, withToasts } from "~/lib/api-errors";
 import { isOkResult, type Subscription } from "~/lib/api-types";
 import { api } from "~/trpc/react";
+
+const SubscriptionForm = lazyForm(() =>
+  import("~/components/subscriptions/subscription-form").then(
+    (module) => module.SubscriptionForm,
+  ),
+);
 
 /** Alta, edición y borrado de suscripciones. Devuelve los diálogos ya armados
  *  para que la pantalla los ponga una sola vez. */
@@ -123,11 +128,7 @@ export function useSubscriptionDialogs(
         title={subscription ? "Editar suscripción" : "Nueva suscripción"}
       >
         {categories.isLoading ? (
-          <ModalBody aria-hidden>
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-20 w-full" />
-          </ModalBody>
+          <FormSkeleton />
         ) : items.length === 0 ? (
           <EmptyState
             icon={Tags}

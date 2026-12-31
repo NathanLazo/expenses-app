@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 import { localeFor, moneyDigits } from "~/lib/format";
 import { roundToCents } from "~/lib/income";
 
@@ -56,19 +54,15 @@ export function amountToText(
   }).format(amount);
 }
 
-/** Campo de importe para un formulario. Se guarda como texto y se lee con
- *  `parseAmount` al enviar. */
-export const amountField = (currency: string, { isRequired = false } = {}) =>
-  z.string().superRefine((text, ctx) => {
-    const fail = (message: string) =>
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message });
-
-    const amount = parseAmount(text, currency);
-    if (amount === null) {
-      if (isRequired) fail("Escribe un monto");
-    } else if (isRequired && amount === 0) {
-      fail("Tiene que ser mayor a 0");
-    } else if (amount > MAX_AMOUNT) {
-      fail("Revisa el monto: es demasiado grande");
-    }
-  });
+/** Qué tiene de malo un importe escrito a mano, o `null` si sirve. */
+export function amountProblem(
+  text: string,
+  currency: string,
+  { isRequired = false } = {},
+) {
+  const amount = parseAmount(text, currency);
+  if (amount === null) return isRequired ? "Escribe un monto" : null;
+  if (isRequired && amount === 0) return "Tiene que ser mayor a 0";
+  if (amount > MAX_AMOUNT) return "Revisa el monto: es demasiado grande";
+  return null;
+}

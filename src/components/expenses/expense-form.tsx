@@ -11,6 +11,7 @@ import {
 } from "~/components/expenses/receipt-field";
 import { ReceiptViewer } from "~/components/expenses/receipt-viewer";
 import { AddFieldButton } from "~/components/forms/add-field-button";
+import { amountField } from "~/components/forms/amount-field";
 import { CategoryPicker } from "~/components/forms/category-picker";
 import { DateField } from "~/components/forms/date-field";
 import { FormFooter } from "~/components/forms/form-footer";
@@ -29,7 +30,7 @@ import { Input } from "~/components/ui/input";
 import { ModalBody } from "~/components/ui/responsive-modal";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { useToday } from "~/hooks/use-today";
-import { amountField, amountToText, parseAmount } from "~/lib/amount";
+import { amountToText, parseAmount } from "~/lib/amount";
 import type { CategoryWithStats } from "~/lib/api-types";
 import { type CivilDate, civilMoment, civilToday } from "~/lib/civil-date";
 import { ivaIncludedIn } from "~/lib/income";
