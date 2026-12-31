@@ -62,7 +62,10 @@ export function ZenStones({
     <canvas
       ref={canvasRef}
       aria-hidden
-      className={cn("bg-background block size-full", className)}
+      className={cn(
+        "block size-full opacity-0 transition-opacity duration-200 ease-out data-ready:opacity-100",
+        className,
+      )}
     />
   );
 }

@@ -422,7 +422,9 @@ export function useChartInteraction({
 
   const interactionStyle: React.CSSProperties = {
     cursor: canInteract ? "crosshair" : "default",
-    touchAction: "none",
+    // Zen Expenses: a vertical swipe that starts on the chart scrolls the page
+    // (upstream: "none").
+    touchAction: "pan-y",
   };
 
   return {

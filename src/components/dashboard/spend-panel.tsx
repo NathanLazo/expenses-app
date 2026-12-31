@@ -94,6 +94,9 @@ export function SpendPanel({
     ),
     0,
   );
+  // Sin gráfica nadie avisa que el puntero salió de ella.
+  if (overview && highest === 0 && activeIndex !== null) setActiveIndex(null);
+
   const budgetLine =
     monthlyBudget && monthlyBudget <= highest * MAX_BUDGET_SCALE
       ? monthlyBudget

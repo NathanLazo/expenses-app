@@ -450,7 +450,7 @@
       transition: opacity 150ms var(--ease-out);
     }
   }
-  :root[data-input="keyboard"] .glide {
+  :root:is([data-input="keyboard"], [data-input="typing"]) .glide {
     transition: none;
   }
 

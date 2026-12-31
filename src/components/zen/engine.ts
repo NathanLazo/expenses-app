@@ -65,10 +65,6 @@ function link(gl: WebGL2RenderingContext) {
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.error("[zen]", gl.getShaderInfoLog(fragment));
-    return null;
-  }
   return program;
 }
 
@@ -80,7 +76,8 @@ export type ZenEngine = {
 
 /**
  * Pinta la escena sólo mientras algo se mueve: con las piedras quietas no hay
- * ningún cuadro pendiente y no gasta batería.
+ * ningún cuadro pendiente y no gasta batería. El lienzo lleva `data-ready` desde
+ * que hay algo que enseñar.
  */
 export function createZenEngine(
   canvas: HTMLCanvasElement,
@@ -104,23 +101,49 @@ export function createZenEngine(
   const releases = new Set<number>();
   const tilt = { x: spring(0), y: spring(0) };
   let waveStart = -Infinity;
+  let count = 0;
   let frame = 0;
+  let compiling = 0;
   let last = 0;
   let locate: ((name: string) => WebGLUniformLocation | null) | null = null;
 
+  /** Compilar puede tardar más de un segundo, y preguntar cómo quedó traba la
+   *  página hasta que termina. Donde se puede, primero se pregunta si ya acabó. */
   function prepare() {
-    const program = gl && link(gl);
-    if (!gl || !program) return false;
-    gl.useProgram(program);
-    gl.bindVertexArray(gl.createVertexArray());
-    const cache = new Map<string, WebGLUniformLocation | null>();
-    locate = (name) => {
-      if (!cache.has(name)) {
-        cache.set(name, gl.getUniformLocation(program, name));
+    if (!gl) return;
+    const program = link(gl);
+    if (!program) return;
+    const parallel = gl.getExtension("KHR_parallel_shader_compile");
+
+    const check = () => {
+      if (gl.isContextLost()) return;
+      if (
+        parallel &&
+        !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR)
+      ) {
+        compiling = requestAnimationFrame(check);
+        return;
       }
-      return cache.get(name) ?? null;
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        console.error("[zen]", gl.getProgramInfoLog(program));
+        return;
+      }
+
+      gl.useProgram(program);
+      gl.bindVertexArray(gl.createVertexArray());
+      const cache = new Map<string, WebGLUniformLocation | null>();
+      locate = (name) => {
+        if (!cache.has(name)) {
+          cache.set(name, gl.getUniformLocation(program, name));
+        }
+        return cache.get(name) ?? null;
+      };
+      paintTheme();
+      stack();
+      paintNow();
+      canvas.dataset.ready = "";
     };
-    return true;
+    check();
   }
 
   function paintTheme() {
@@ -170,16 +193,46 @@ export function createZenEngine(
   }
 
   function invalidate() {
-    if (frame) return;
+    if (frame || !locate) return;
     last = performance.now();
     frame = requestAnimationFrame(draw);
+  }
+
+  function paintNow() {
+    const now = performance.now();
+    if (frame) cancelAnimationFrame(frame);
+    else last = now;
+    draw(now);
+  }
+
+  /** Lleva a su sitio las piedras que tocan y retira las demás. */
+  function stack() {
+    let queued = 0;
+    drops.forEach((drop, index) => {
+      const target = index < count ? 1 : 0;
+      if (wanted[index] === target) return;
+      wanted[index] = target;
+      if (!animate) {
+        Object.assign(drop, spring(target));
+        return;
+      }
+      // Caen de una en una, de abajo hacia arriba.
+      const timer = window.setTimeout(() => {
+        releases.delete(timer);
+        drop.target = wanted[index] ?? target;
+        invalidate();
+      }, queued * STAGGER_MS);
+      releases.add(timer);
+      queued += 1;
+    });
   }
 
   const resize = new ResizeObserver(() => {
     const ratio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO);
     canvas.width = Math.max(1, Math.round(canvas.clientWidth * ratio));
     canvas.height = Math.max(1, Math.round(canvas.clientHeight * ratio));
-    invalidate();
+    // Cambiar el tamaño borra el lienzo: se pinta antes de que alcance a verse.
+    paintNow();
   });
   // next-themes cambia la clase de <html>; leerla ahí evita depender del orden
   // en que corren los efectos de React.
@@ -188,40 +241,23 @@ export function createZenEngine(
     invalidate();
   });
 
-  const onLost = (event: Event) => event.preventDefault();
-  const onRestored = () => {
-    if (!prepare()) return;
-    paintTheme();
-    invalidate();
+  const onLost = (event: Event) => {
+    event.preventDefault();
+    locate = null;
+    delete canvas.dataset.ready;
   };
 
-  if (!prepare()) return null;
-  paintTheme();
   resize.observe(canvas);
   theme.observe(document.documentElement, { attributeFilter: ["class"] });
   canvas.addEventListener("webglcontextlost", onLost);
-  canvas.addEventListener("webglcontextrestored", onRestored);
+  canvas.addEventListener("webglcontextrestored", prepare);
+  prepare();
 
   return {
-    setCount(count) {
-      let queued = 0;
-      drops.forEach((drop, index) => {
-        const target = index < count ? 1 : 0;
-        if (wanted[index] === target) return;
-        wanted[index] = target;
-        if (!animate) {
-          Object.assign(drop, spring(target));
-          return;
-        }
-        // Caen de una en una, de abajo hacia arriba.
-        const timer = window.setTimeout(() => {
-          releases.delete(timer);
-          drop.target = wanted[index] ?? target;
-          invalidate();
-        }, queued * STAGGER_MS);
-        releases.add(timer);
-        queued += 1;
-      });
+    setCount(next) {
+      count = next;
+      if (!locate) return;
+      stack();
       invalidate();
     },
     setTilt(x, y) {
@@ -231,12 +267,14 @@ export function createZenEngine(
       invalidate();
     },
     destroy() {
+      cancelAnimationFrame(compiling);
       cancelAnimationFrame(frame);
       releases.forEach((timer) => clearTimeout(timer));
       resize.disconnect();
       theme.disconnect();
       canvas.removeEventListener("webglcontextlost", onLost);
-      canvas.removeEventListener("webglcontextrestored", onRestored);
+      canvas.removeEventListener("webglcontextrestored", prepare);
+      delete canvas.dataset.ready;
       // El navegador guarda pocos contextos. Se espera a que el lienzo salga de
       // la página: React lo vuelve a usar al montar dos veces en desarrollo.
       setTimeout(() => {

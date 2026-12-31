@@ -4,7 +4,7 @@ import NumberFlow from "@number-flow/react";
 
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { currencyParts, localeFor, moneyDigits } from "~/lib/format";
-import { isKeyboardDriven } from "~/lib/input-mode";
+import { isFollowingKeys } from "~/lib/input-mode";
 import { cn } from "~/lib/utils";
 
 /** `--ease-out`: el componente anima con WAAPI y no resuelve variables. */
@@ -61,7 +61,7 @@ export function RollingMoney({
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
       }}
-      animated={!isKeyboardDriven()}
+      animated={!isFollowingKeys()}
       transformTiming={{ duration: 300, easing: EASE_OUT }}
       opacityTiming={{ duration: 200, easing: EASE_OUT }}
       className={cn(
