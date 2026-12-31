@@ -6,7 +6,6 @@ import {
   BellRing,
   CirclePause,
   CirclePlay,
-  MoreVertical,
   Pencil,
   Repeat2,
   Trash2,
@@ -17,14 +16,16 @@ import { useState } from "react";
 import { CategoryIcon } from "~/components/common/category-icon";
 import { EmptyState } from "~/components/common/empty-state";
 import { SegmentedControl } from "~/components/common/segmented-control";
-import { RowsSkeleton } from "~/components/expenses/expense-list";
+import {
+  ROW_CLASS,
+  RowMenu,
+  RowsSkeleton,
+  RowTitle,
+} from "~/components/common/list-row";
 import { Button } from "~/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
@@ -192,26 +193,17 @@ function SubscriptionRow({
   return (
     <li
       className={cn(
-        "has-[[data-row]:hover]:bg-accent/40 has-[[data-row]:active]:bg-accent/70 relative grid min-h-14 grid-cols-[minmax(0,1fr)_auto_2rem] items-center gap-x-3 px-4 py-2 transition-colors duration-150",
+        ROW_CLASS,
+        "grid grid-cols-[minmax(0,1fr)_auto_2rem]",
         GRID_CLASS,
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
         <CategoryIcon icon={category.icon} color={category.color} size="sm" />
         <div className="min-w-0">
-          {canWrite ? (
-            <button
-              type="button"
-              data-row
-              onClick={() => onEdit(subscription)}
-              className="text-ui focus-visible:after:ring-ring/50 block max-w-full truncate text-left font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-[3px] focus-visible:after:ring-inset"
-            >
-              <span className="sr-only">Editar </span>
-              {name}
-            </button>
-          ) : (
-            <p className="text-ui truncate font-medium">{name}</p>
-          )}
+          <RowTitle onOpen={canWrite ? () => onEdit(subscription) : undefined}>
+            {name}
+          </RowTitle>
           <p className="text-muted-foreground truncate text-xs">
             <span className="hidden @3xl:inline">{category.name}</span>
             <span className="flex items-center gap-1 @3xl:hidden">
@@ -250,55 +242,43 @@ function SubscriptionRow({
       </span>
 
       {canWrite ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-muted-foreground relative size-8 justify-self-end"
-              aria-label={`Acciones de ${name}`}
-            >
-              <MoreVertical className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => onEdit(subscription)}>
-              <Pencil />
-              Editar
-            </DropdownMenuItem>
-            {isActive ? (
-              <>
-                <DropdownMenuItem
-                  onSelect={() => onStatusChange(subscription, "PAUSED")}
-                >
-                  <CirclePause />
-                  Pausar
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => onStatusChange(subscription, "CANCELED")}
-                >
-                  <Ban />
-                  Marcar cancelada
-                </DropdownMenuItem>
-              </>
-            ) : (
+        <RowMenu title={name}>
+          <DropdownMenuItem onSelect={() => onEdit(subscription)}>
+            <Pencil />
+            Editar
+          </DropdownMenuItem>
+          {isActive ? (
+            <>
               <DropdownMenuItem
-                onSelect={() => onStatusChange(subscription, "ACTIVE")}
+                onSelect={() => onStatusChange(subscription, "PAUSED")}
               >
-                <CirclePlay />
-                Reactivar
+                <CirclePause />
+                Pausar
               </DropdownMenuItem>
-            )}
-            <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onSelect={() => onStatusChange(subscription, "CANCELED")}
+              >
+                <Ban />
+                Marcar cancelada
+              </DropdownMenuItem>
+            </>
+          ) : (
             <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => onDelete(subscription)}
+              onSelect={() => onStatusChange(subscription, "ACTIVE")}
             >
-              <Trash2 />
-              Eliminar
+              <CirclePlay />
+              Reactivar
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => onDelete(subscription)}
+          >
+            <Trash2 />
+            Eliminar
+          </DropdownMenuItem>
+        </RowMenu>
       ) : null}
     </li>
   );

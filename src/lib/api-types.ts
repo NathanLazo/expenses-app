@@ -20,6 +20,11 @@ export type TrendPoint = NonNullable<
   RouterOutputs["useAnalytics"]["getTrend"]["result"]
 >["cycles"][number];
 
+/** Lo cobrado por ciclo y cliente. */
+export type IncomeHistory = NonNullable<
+  RouterOutputs["useAnalytics"]["getIncomeHistory"]["result"]
+>;
+
 /** Categoría con el conteo de gastos y los del mes en curso. */
 export type CategoryWithStats = NonNullable<
   RouterOutputs["useCategories"]["getAll"]["result"]
@@ -37,3 +42,9 @@ export type Subscription = NonNullable<
 export function isOkResult(response: { status: number }) {
   return response.status === 200;
 }
+
+/** Una consulta falla si no llegó o si llegó sin resultado. */
+export const hasFailed = (query: {
+  isError: boolean;
+  data: { result: unknown } | undefined;
+}) => query.isError || (query.data !== undefined && !query.data.result);

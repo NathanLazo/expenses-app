@@ -135,6 +135,28 @@ export const useIncomes = createTRPCRouter({
       ),
     ),
 
+  /** Los proyectos más recientes, para volver a escribirlos igual. */
+  getProjects: ledgerProcedure.query(({ ctx }) =>
+    respond(
+      { ok: "Proyectos", error: "No se pudieron leer los proyectos" },
+      async () => {
+        const groups = await ctx.db.income.groupBy({
+          by: ["project", "clientId"],
+          where: {
+            workspaceId: ctx.viewer.workspaceId,
+            project: { not: null },
+          },
+          _max: { date: true },
+          orderBy: { _max: { date: "desc" } },
+          take: 50,
+        });
+        return groups.flatMap(({ project, clientId }) =>
+          project ? { name: project, clientId } : [],
+        );
+      },
+    ),
+  ),
+
   update: writeProcedure
     .input(
       z.object({

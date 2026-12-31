@@ -1,4 +1,4 @@
-import { IncomeKind } from "@prisma/client";
+import { IncomeKind, type PrismaClient } from "@prisma/client";
 import { z } from "zod";
 
 import {
@@ -8,7 +8,7 @@ import {
   civilToday,
 } from "~/lib/civil-date";
 import { bucketByCycle, buildCycleSeries } from "~/lib/cycles";
-import { roundToCents, sumIncomeTotals } from "~/lib/income";
+import { roundToCents, roundTotals, sumIncomeTotals } from "~/lib/income";
 import { DomainError, respond } from "~/server/api/contract";
 import {
   getCycleStartDay,
@@ -17,6 +17,7 @@ import {
 } from "~/server/api/period";
 import { createTRPCRouter, ledgerProcedure } from "~/server/api/trpc";
 import { listUpcomingCharges } from "~/server/recurring/service";
+import type { Viewer } from "~/server/workspace/viewer";
 import { expenseInclude } from "./expenses";
 
 const SIN_CLIENTE = "__sin_cliente__";
@@ -26,18 +27,42 @@ const RECENT_EXPENSES = 6;
 const NEXT_CHARGES = 6;
 const CHARGES_AHEAD_MS = 45 * 24 * 60 * 60 * 1000;
 
-/** Redondea a centavos una vez por bucket, nunca por fila: redondear cada
- *  movimiento introduce un sesgo que se acumula en la misma dirección. */
-function roundTotals<T extends Record<string, number>>(totals: T): T {
-  const out = {} as Record<string, number>;
-  for (const [key, value] of Object.entries(totals)) {
-    out[key] = roundToCents(value);
-  }
-  return out as T;
-}
-
 const sumAmounts = (rows: { amount: number }[]) =>
   roundToCents(rows.reduce((total, { amount }) => total + amount, 0));
+
+const seriesInput = z.object({
+  // El tope no es decorativo: sin él, un `count` grande genera un span de
+  // décadas y una consulta sin techo.
+  count: z.number().int().min(1).max(24).default(6),
+  /** Ciclo en el que termina la serie; por defecto, el vigente. */
+  anchor: z
+    .object({
+      month: z.number().int().min(0).max(11),
+      year: z.number().int().min(2000).max(2100),
+    })
+    .optional(),
+});
+
+/** Los ciclos de una serie y el rango que los cubre todos. El corte se lee una
+ *  vez y lo demás se deriva en memoria. */
+async function readSeries(
+  db: PrismaClient,
+  { workspaceId, timeZone }: Viewer,
+  { count, anchor }: z.output<typeof seriesInput>,
+) {
+  const cycleStartDay = await getCycleStartDay(db, workspaceId);
+  const cycles = buildCycleSeries(cycleStartDay, { count, anchor, timeZone });
+
+  const first = cycles[0];
+  const last = cycles.at(-1);
+  if (!first || !last) {
+    throw new DomainError(
+      "INTERNAL_ERROR",
+      "No se pudo construir la serie de periodos",
+    );
+  }
+  return { cycleStartDay, cycles, span: { gte: first.from, lt: last.to } };
+}
 
 export const useAnalytics = createTRPCRouter({
   /**
@@ -202,99 +227,111 @@ export const useAnalytics = createTRPCRouter({
     ),
 
   /**
-   * Serie de los últimos N ciclos. El corte se lee una sola vez y los rangos se
-   * derivan en memoria; los movimientos se traen con dos consultas que cubren
-   * todo el span y se reparten después.
+   * Serie de los últimos N ciclos. Los movimientos se traen con dos consultas
+   * que cubren todo el rango y se reparten después.
    */
-  getTrend: ledgerProcedure
-    .input(
-      z.object({
-        // El tope no es decorativo: sin él, un `count` grande genera un span de
-        // décadas y una consulta sin techo.
-        count: z.number().int().min(1).max(24).default(6),
-        /** Ciclo en el que termina la serie; por defecto, el vigente. */
-        anchor: z
-          .object({
-            month: z.number().int().min(0).max(11),
-            year: z.number().int().min(2000).max(2100),
-          })
-          .optional(),
-      }),
-    )
-    .query(({ input, ctx }) =>
-      respond(
-        { ok: "Tendencia", error: "No se pudo calcular la tendencia" },
-        async () => {
-          const { workspaceId, timeZone } = ctx.viewer;
-          const cycleStartDay = await getCycleStartDay(ctx.db, workspaceId);
-          const cycles = buildCycleSeries(cycleStartDay, {
-            count: input.count,
-            anchor: input.anchor,
-            timeZone,
-          });
+  getTrend: ledgerProcedure.input(seriesInput).query(({ input, ctx }) =>
+    respond(
+      { ok: "Tendencia", error: "No se pudo calcular la tendencia" },
+      async () => {
+        const { workspaceId } = ctx.viewer;
+        const { cycleStartDay, cycles, span } = await readSeries(
+          ctx.db,
+          ctx.viewer,
+          input,
+        );
 
-          const first = cycles[0];
-          const last = cycles[cycles.length - 1];
-          if (!first || !last) {
-            throw new DomainError(
-              "INTERNAL_ERROR",
-              "No se pudo construir la serie de periodos",
-            );
-          }
+        // `select` estrecho a propósito: la tendencia no desglosa por
+        // categoría, así que traer la relación multiplicaría el payload.
+        const [expenses, incomes] = await Promise.all([
+          ctx.db.expense.findMany({
+            where: { workspaceId, date: span },
+            select: { date: true, amount: true, chargeOn: true },
+          }),
+          ctx.db.income.findMany({
+            where: { workspaceId, date: span },
+            select: { date: true, amount: true, iva: true, isr: true },
+          }),
+        ]);
 
-          const span = { gte: first.from, lt: last.to };
+        const expenseBuckets = bucketByCycle(
+          expenses,
+          cycles,
+          (row) => row.date,
+        );
+        const incomeBuckets = bucketByCycle(incomes, cycles, (row) => row.date);
 
-          // `select` estrecho a propósito: la tendencia no desglosa por
-          // categoría, así que traer la relación multiplicaría el payload.
-          const [expenses, incomes] = await Promise.all([
-            ctx.db.expense.findMany({
-              where: { workspaceId, date: span },
-              select: { date: true, amount: true, chargeOn: true },
-            }),
-            ctx.db.income.findMany({
-              where: { workspaceId, date: span },
-              select: { date: true, amount: true, iva: true, isr: true },
-            }),
-          ]);
+        return {
+          cycleStartDay,
+          cycles: cycles.map((cycle, index) => {
+            const cycleExpenses = expenseBuckets[index] ?? [];
+            const cycleIncomes = incomeBuckets[index] ?? [];
 
-          const expenseBuckets = bucketByCycle(
-            expenses,
-            cycles,
-            (row) => row.date,
-          );
-          const incomeBuckets = bucketByCycle(
-            incomes,
-            cycles,
-            (row) => row.date,
-          );
+            const spent = sumAmounts(cycleExpenses);
+            const income = roundTotals(sumIncomeTotals(cycleIncomes));
 
-          return {
-            cycleStartDay,
-            cycles: cycles.map((cycle, index) => {
-              const cycleExpenses = expenseBuckets[index] ?? [];
-              const cycleIncomes = incomeBuckets[index] ?? [];
-
-              const spent = sumAmounts(cycleExpenses);
-              const income = roundTotals(sumIncomeTotals(cycleIncomes));
-
-              return {
-                ...cycle,
-                expenses: {
-                  total: spent,
-                  count: cycleExpenses.length,
-                  /** La parte que cobraron las suscripciones. */
-                  recurring: sumAmounts(
-                    cycleExpenses.filter(({ chargeOn }) => chargeOn !== null),
-                  ),
-                },
-                income: { ...income, count: cycleIncomes.length },
-                balance: roundToCents(income.net - spent),
-              };
-            }),
-          };
-        },
-      ),
+            return {
+              ...cycle,
+              expenses: {
+                total: spent,
+                count: cycleExpenses.length,
+                /** La parte que cobraron las suscripciones. */
+                recurring: sumAmounts(
+                  cycleExpenses.filter(({ chargeOn }) => chargeOn !== null),
+                ),
+              },
+              income: { ...income, count: cycleIncomes.length },
+              balance: roundToCents(income.net - spent),
+            };
+          }),
+        };
+      },
     ),
+  ),
+
+  /**
+   * Lo cobrado en cada ciclo, separado por cliente. Viaja ya sumado: filtrar por
+   * cliente no vuelve a consultar y no hay que mandar un año de movimientos.
+   */
+  getIncomeHistory: ledgerProcedure.input(seriesInput).query(({ input, ctx }) =>
+    respond(
+      {
+        ok: "Historial de ingresos",
+        error: "No se pudo calcular el historial de ingresos",
+      },
+      async () => {
+        const { cycles, span } = await readSeries(ctx.db, ctx.viewer, input);
+        const incomes = await ctx.db.income.findMany({
+          where: { workspaceId: ctx.viewer.workspaceId, date: span },
+          select: {
+            date: true,
+            amount: true,
+            iva: true,
+            isr: true,
+            clientId: true,
+          },
+        });
+        const buckets = bucketByCycle(incomes, cycles, (row) => row.date);
+
+        return cycles.map((cycle, index) => {
+          const byClient = new Map<string | null, typeof incomes>();
+          for (const income of buckets[index] ?? []) {
+            const rows = byClient.get(income.clientId);
+            if (rows) rows.push(income);
+            else byClient.set(income.clientId, [income]);
+          }
+          return {
+            ...cycle,
+            clients: Array.from(byClient, ([clientId, rows]) => ({
+              clientId,
+              count: rows.length,
+              ...roundTotals(sumIncomeTotals(rows)),
+            })),
+          };
+        });
+      },
+    ),
+  ),
 
   /** Reparto del ingreso del periodo por cliente, ya ordenado y con su peso. */
   getIncomeByClient: ledgerProcedure

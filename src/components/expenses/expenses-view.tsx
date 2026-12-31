@@ -1,46 +1,38 @@
 "use client";
 
 import { keepPreviousData } from "@tanstack/react-query";
-import { Download, Plus, Receipt, Search } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { Plus, Receipt, Search } from "lucide-react";
 import { useDeferredValue, useMemo, useState } from "react";
 
 import { EmptyState } from "~/components/common/empty-state";
 import { ErrorState } from "~/components/common/error-state";
+import {
+  AMOUNT_COLUMN_CLASS,
+  GroupHeader,
+  RowsSkeleton,
+} from "~/components/common/list-row";
+import { type ListOrder, ListToolbar } from "~/components/common/list-toolbar";
 import { personName } from "~/components/common/member-avatar";
 import { MoneyFigure } from "~/components/common/money";
-import { SegmentedControl } from "~/components/common/segmented-control";
 import {
   CategoryFilter,
   type CategoryShare,
 } from "~/components/expenses/category-filter";
 import { useExpenseDialog } from "~/components/expenses/expense-dialog-provider";
-import {
-  AMOUNT_COLUMN_CLASS,
-  DayHeader,
-  ExpenseList,
-  ExpenseRow,
-  RowsSkeleton,
-} from "~/components/expenses/expense-list";
+import { ExpenseList, ExpenseRow } from "~/components/expenses/expense-list";
 import { Page } from "~/components/layout/page";
-import { PAGE_SEARCH_PROPS } from "~/components/layout/use-shortcuts";
 import { usePeriod } from "~/components/providers/period-provider";
 import {
   type PendingCharge,
   PendingCharges,
 } from "~/components/subscriptions/pending-charges";
 import { Button } from "~/components/ui/button";
-import { Input } from "~/components/ui/input";
 import { Skeleton } from "~/components/ui/skeleton";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "~/components/ui/tooltip";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
+import { useFilterParam } from "~/hooks/use-filter-param";
 import { useSettled } from "~/hooks/use-settled";
-import type { ExpenseWithCategory } from "~/lib/api-types";
+import { type ExpenseWithCategory, hasFailed } from "~/lib/api-types";
 import { civilToday } from "~/lib/civil-date";
 import { downloadCsv, toCsv } from "~/lib/csv";
 import { formatExpenseTitle, inPeriod } from "~/lib/format";
@@ -48,13 +40,6 @@ import { roundToCents } from "~/lib/income";
 import { includesWords } from "~/lib/search-match";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
-
-type Order = "fecha" | "monto";
-
-const ORDERS = [
-  { value: "fecha", label: "Fecha" },
-  { value: "monto", label: "Monto" },
-] as const;
 
 const sumOf = (rows: { amount: number }[]) =>
   roundToCents(rows.reduce((total, { amount }) => total + amount, 0));
@@ -83,11 +68,7 @@ export function Expenses() {
       pending={isCurrentPeriod ? (pending.data?.result ?? []) : []}
       period={useSettled(period, !isStale)}
       isStale={isStale}
-      hasFailed={
-        expenses.isError ||
-        (expenses.data !== undefined && !expenses.data.result)
-      }
-      onRetry={() => void expenses.refetch()}
+      onRetry={hasFailed(expenses) ? () => void expenses.refetch() : undefined}
     />
   );
 }
@@ -102,34 +83,23 @@ function ExpensesView({
   pending,
   period,
   isStale = false,
-  hasFailed = false,
   onRetry,
 }: {
   expenses: ExpenseWithCategory[] | null;
   pending: PendingCharge[];
   period: ReturnType<typeof usePeriod>;
   isStale?: boolean;
-  hasFailed?: boolean;
+  /** Presente cuando la consulta falló. */
   onRetry?: () => void;
 }) {
   const { cycleStartDay, currency, timeZone, formatAmount } = useAppSettings();
   const { canWrite } = useWorkspace();
   const { openCreate } = useExpenseDialog();
 
-  const [order, setOrder] = useState<Order>("fecha");
+  const [order, setOrder] = useState<ListOrder>("fecha");
   const [search, setSearch] = useState("");
   const query = useDeferredValue(search.trim());
-  const categoryId = useSearchParams().get("categoria");
-
-  const setCategoryId = (id: string | null) => {
-    // La lista ya está completa en el navegador: cambiar la dirección así no
-    // vuelve a pedir la página.
-    const params = new URLSearchParams(window.location.search);
-    if (id) params.set("categoria", id);
-    else params.delete("categoria");
-    const next = params.toString();
-    window.history.replaceState(null, "", next ? `?${next}` : "?");
-  };
+  const [categoryId, setCategoryId] = useFilterParam("categoria");
 
   const shares = useMemo(() => sharesOf(expenses ?? []), [expenses]);
   const selected = shares.find(({ id }) => id === categoryId) ?? null;
@@ -190,7 +160,7 @@ function ExpensesView({
       }}
       className="gap-4"
     >
-      {hasFailed && onRetry ? (
+      {onRetry ? (
         <div className="surface">
           <ErrorState onRetry={onRetry} />
         </div>
@@ -237,47 +207,14 @@ function ExpensesView({
             aria-busy={isStale}
             className="surface flex flex-1 flex-col overflow-clip"
           >
-            <div className="flex items-center gap-2 p-2">
-              <div className="relative min-w-0 flex-1">
-                <Search
-                  aria-hidden
-                  className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-                />
-                <Input
-                  {...PAGE_SEARCH_PROPS}
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") setSearch("");
-                  }}
-                  placeholder="Buscar"
-                  aria-label="Buscar en los gastos del periodo"
-                  className="h-8 border-transparent bg-transparent pl-9 shadow-none dark:bg-transparent"
-                />
-              </div>
-              <SegmentedControl
-                label="Ordenar por"
-                options={ORDERS}
-                value={order}
-                onValueChange={setOrder}
-              />
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-muted-foreground size-8"
-                    aria-label="Descargar la lista en CSV"
-                    disabled={visible.length === 0}
-                    onClick={exportCsv}
-                  >
-                    <Download />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Descargar CSV</TooltipContent>
-              </Tooltip>
-            </div>
+            <ListToolbar
+              searchLabel="Buscar en los gastos del periodo"
+              search={search}
+              onSearchChange={setSearch}
+              order={order}
+              onOrderChange={setOrder}
+              onExport={visible.length > 0 ? exportCsv : undefined}
+            />
 
             {!expenses ? (
               <div className="border-t">
@@ -292,7 +229,7 @@ function ExpensesView({
               >
                 {visiblePending.length > 0 ? (
                   <section aria-label="Cobros pendientes">
-                    <DayHeader
+                    <GroupHeader
                       label="Pendientes, aún no suman"
                       total={formatAmount(sumOf(visiblePending))}
                     />

@@ -100,7 +100,11 @@ export default function TrendChart({
           groupGap={2}
           {...BAR_PROPS}
         />
-        <BarXAxis maxLabels={{ base: 6, sm: 12 }} tickerHalfWidth={0} />
+        <BarXAxis
+          maxLabels={{ base: 6, sm: 12 }}
+          anchorIndex={selected}
+          tickerHalfWidth={0}
+        />
         <YAxis numTicks={4} formatValue={formatCompactAmount} />
         <ChartCursor showDatePill={false} showDots={false} />
         <ActivePoint

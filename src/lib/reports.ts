@@ -1,4 +1,4 @@
-import type { TrendPoint } from "~/lib/api-types";
+import type { IncomeHistory, TrendPoint } from "~/lib/api-types";
 import {
   addCivilDays,
   type CivilDate,
@@ -7,28 +7,73 @@ import {
   civilToLocal,
 } from "~/lib/civil-date";
 import type { CycleWindow } from "~/lib/cycles";
-import { roundToCents } from "~/lib/income";
+import {
+  type IncomeTotals,
+  NO_CLIENT,
+  roundToCents,
+  roundTotals,
+  sumIncomeTotals,
+} from "~/lib/income";
 
 /* ------------------------------------------------------------- tendencia */
 
-/** Cuánto se gasta en un ciclo normal: sólo cuentan los que ya cerraron, desde
- *  el primero con movimientos. */
-export function averageSpend(cycles: TrendPoint[]) {
+/** Promedio de un ciclo normal: sólo cuentan los que ya cerraron, desde el
+ *  primero con movimientos. */
+function averagePerCycle<T extends { isPartial: boolean }>(
+  cycles: readonly T[],
+  hasMovements: (cycle: T) => boolean,
+  amountOf: (cycle: T) => number,
+) {
   const closed = cycles.filter(({ isPartial }) => !isPartial);
-  const first = closed.findIndex(
-    ({ expenses, income }) => expenses.count > 0 || income.count > 0,
-  );
+  const first = closed.findIndex(hasMovements);
   if (first < 0) return null;
 
   const counted = closed.slice(first);
   return {
     amount: roundToCents(
-      counted.reduce((sum, { expenses }) => sum + expenses.total, 0) /
-        counted.length,
+      counted.reduce((sum, cycle) => sum + amountOf(cycle), 0) / counted.length,
     ),
     count: counted.length,
   };
 }
+
+export const averageSpend = (cycles: readonly TrendPoint[]) =>
+  averagePerCycle(
+    cycles,
+    ({ expenses, income }) => expenses.count > 0 || income.count > 0,
+    ({ expenses }) => expenses.total,
+  );
+
+export const averageIncome = (cycles: readonly IncomeCycle[]) =>
+  averagePerCycle(
+    cycles,
+    ({ count }) => count > 0,
+    ({ net }) => net,
+  );
+
+/* -------------------------------------------------------------- ingresos */
+
+export type IncomeCycle = CycleWindow & IncomeTotals & { count: number };
+
+/** Lo cobrado en cada ciclo, de todos o de un solo cliente. */
+export const incomeByCycle = (
+  history: IncomeHistory,
+  clientId: string | null,
+): IncomeCycle[] =>
+  history.map(({ clients, ...cycle }) => {
+    const rows = clients.filter(
+      (row) => !clientId || (row.clientId ?? NO_CLIENT) === clientId,
+    );
+    return {
+      ...cycle,
+      ...roundTotals(
+        sumIncomeTotals(
+          rows.map(({ base, iva, isr }) => ({ amount: base, iva, isr })),
+        ),
+      ),
+      count: rows.reduce((sum, { count }) => sum + count, 0),
+    };
+  });
 
 /* ------------------------------------------------------------ categorías */
 

@@ -39,6 +39,14 @@ export const BAR_PROPS = {
 /** Barras apiladas: 2px de aire entre segmentos. */
 export const STACKED_BAR_PROPS = { ...BAR_PROPS, stackGap: 2 } as const;
 
+/** Relleno de puntos: la parte de una barra que todavía no es definitiva. */
+export const SOFT_DITHER = {
+  cell: 3,
+  from: 0.95,
+  to: 0.25,
+  tint: 0.14,
+} as const;
+
 export const DATE_PILL_CLASS =
   "rounded-sm bg-foreground px-2 py-0.5 text-xs text-background shadow-none dark:bg-foreground dark:text-background";
 

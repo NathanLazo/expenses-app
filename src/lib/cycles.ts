@@ -102,6 +102,32 @@ export function currentCycle(cycleStartDay: number, options: CycleOptions) {
   return cycle;
 }
 
+type PeriodKey = { month: number; year: number };
+
+/**
+ * En qué ciclo termina una serie de `count`. Se queda en el vigente aunque se
+ * elija otro, para que la gráfica no se mueva, y sólo retrocede si el elegido
+ * cae fuera de la ventana.
+ */
+export function seriesAnchor(
+  { month, year, latest }: PeriodKey & { latest: PeriodKey },
+  count: number,
+): PeriodKey | undefined {
+  const distance = (latest.year - year) * 12 + latest.month - month;
+  return distance < count ? undefined : { month, year };
+}
+
+/** Lugar del periodo en la serie; si no está, el último. */
+export function indexOfPeriod(
+  cycles: readonly PeriodKey[],
+  { month, year }: PeriodKey,
+) {
+  const index = cycles.findIndex(
+    (cycle) => cycle.month === month && cycle.year === year,
+  );
+  return index < 0 ? cycles.length - 1 : index;
+}
+
 /** Reparte filas en los ciclos a los que pertenecen. */
 export function bucketByCycle<T>(
   rows: readonly T[],

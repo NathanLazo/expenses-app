@@ -12,6 +12,7 @@ import {
   ChartCursor,
   GRID_PROPS,
   REVEAL_PROPS,
+  SOFT_DITHER,
   STACKED_BAR_PROPS,
 } from "~/components/charts/chart-kit";
 import { useAppSettings } from "~/hooks/use-app-settings";
@@ -30,9 +31,6 @@ type ForecastChartProps = {
   onActiveChange: (index: number | null) => void;
   className?: string;
 };
-
-/** Lo ya cobrado va sólido; lo que falta, en puntos. */
-const PENDING_DITHER = { cell: 3, from: 0.95, to: 0.25, tint: 0.14 } as const;
 
 export default function ForecastChart({
   months,
@@ -101,7 +99,7 @@ export default function ForecastChart({
           fill="var(--chart-1)"
           colorKey="color"
           {...STACKED_BAR_PROPS}
-          dither={PENDING_DITHER}
+          dither={SOFT_DITHER}
         />
         <BarXAxis maxLabels={{ base: 6, sm: 12 }} tickerHalfWidth={0} />
         <YAxis numTicks={4} formatValue={formatCompactAmount} />

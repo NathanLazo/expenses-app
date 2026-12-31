@@ -28,6 +28,8 @@ export interface BarXAxisProps {
   showAllLabels?: boolean;
   /** Maximum number of labels to show. Supports responsive breakpoints. */
   maxLabels?: ChartLabelCount;
+  /** Zen Expenses: this category always keeps its label when some are skipped. */
+  anchorIndex?: number;
   /**
    * Horizontal bars only (`orientation="horizontal"`), where this axis shows
    * values instead of categories: approximate tick count for `scale.ticks()`.
@@ -235,6 +237,7 @@ const BarXAxisInner = memo(function BarXAxisInner({
   tickerHalfWidth = 50,
   showAllLabels = false,
   maxLabels = 12,
+  anchorIndex = 0,
   container,
 }: BarXAxisProps & { container: HTMLDivElement }) {
   const {
@@ -273,7 +276,7 @@ const BarXAxisInner = memo(function BarXAxisInner({
 
     // Otherwise, skip some labels to avoid crowding
     const step = Math.ceil(allLabels.length / Math.max(1, resolvedMaxLabels));
-    return allLabels.filter((_, i) => i % step === 0);
+    return allLabels.filter((_, i) => (i - anchorIndex) % step === 0);
   }, [
     barScale,
     bandWidth,
@@ -282,6 +285,7 @@ const BarXAxisInner = memo(function BarXAxisInner({
     margin.left,
     showAllLabels,
     resolvedMaxLabels,
+    anchorIndex,
   ]);
 
   // The hover fade clears room for a category ticker under the crosshair.

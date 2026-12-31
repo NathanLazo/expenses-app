@@ -18,6 +18,8 @@ import { Button } from "~/components/ui/button";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { useSettled } from "~/hooks/use-settled";
+import { hasFailed } from "~/lib/api-types";
+import { indexOfPeriod, seriesAnchor } from "~/lib/cycles";
 import { inPeriod } from "~/lib/format";
 import { cn } from "~/lib/utils";
 import { api, type RouterOutputs } from "~/trpc/react";
@@ -27,23 +29,13 @@ type Period = ReturnType<typeof usePeriod>;
 
 const KEEP = { placeholderData: keepPreviousData } as const;
 
-const hasFailed = (query: {
-  isError: boolean;
-  data: { result: unknown } | undefined;
-}) => query.isError || (query.data !== undefined && !query.data.result);
-
 export function Reports() {
   const period = usePeriod();
-  const { from, to, month, year, latest } = period;
+  const { from, to } = period;
   const [length, setLength] = useState<TrendLength>(6);
 
-  // La serie termina en el periodo vigente y no se mueve al elegir otro mes;
-  // sólo retrocede si el elegido queda fuera de la ventana.
-  const distance = (latest.year - year) * 12 + latest.month - month;
-  const anchor = distance < length ? undefined : { month, year };
-
   const trend = api.useAnalytics.getTrend.useQuery(
-    { count: length, anchor },
+    { count: length, anchor: seriesAnchor(period, length) },
     KEEP,
   );
   const overview = api.useAnalytics.getOverview.useQuery(
@@ -131,13 +123,7 @@ function ReportsView({
   const { openCreate } = useExpenseDialog();
 
   const cycles = trend?.cycles ?? null;
-  const position = cycles?.findIndex(
-    ({ month, year }) => month === period.month && year === period.year,
-  );
-  const selected =
-    position === undefined || position < 0
-      ? (cycles?.length ?? 1) - 1
-      : position;
+  const selected = cycles ? indexOfPeriod(cycles, period) : 0;
 
   const isEmpty =
     cycles?.every(

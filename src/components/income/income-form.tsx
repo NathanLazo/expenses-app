@@ -1,24 +1,25 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CalendarIcon } from "lucide-react";
-import { useState } from "react";
+import type { IncomeKind, PaymentMethod } from "@prisma/client";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
-import type { IncomeKind, PaymentMethod } from "@prisma/client";
-
+import { MoneyFigure } from "~/components/common/money";
 import {
   ReceiptField,
   useDiscardReceipt,
 } from "~/components/expenses/receipt-field";
-import {
-  ClientCombobox,
-  type ClientOption,
-} from "~/components/income/client-combobox";
 import { ReceiptViewer } from "~/components/expenses/receipt-viewer";
+import { AddFieldButton } from "~/components/forms/add-field-button";
+import { CHIP_CLASS } from "~/components/forms/chip";
+import { DateField } from "~/components/forms/date-field";
+import { FormFooter } from "~/components/forms/form-footer";
+import { MoneyInput } from "~/components/forms/money-input";
+import { ToggleChip } from "~/components/forms/toggle-chip";
+import { ClientPicker } from "~/components/income/client-picker";
 import { Button } from "~/components/ui/button";
-import { Calendar } from "~/components/ui/calendar";
 import {
   Form,
   FormControl,
@@ -29,11 +30,7 @@ import {
   FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "~/components/ui/popover";
+import { ModalBody } from "~/components/ui/responsive-modal";
 import {
   Select,
   SelectContent,
@@ -41,10 +38,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
-import { Separator } from "~/components/ui/separator";
-import { Textarea } from "~/components/ui/textarea";
 import { useAppSettings } from "~/hooks/use-app-settings";
-import { formatLongDate } from "~/lib/format";
+import { useToday } from "~/hooks/use-today";
+import { amountField, amountToText, parseAmount } from "~/lib/amount";
+import type { ClientWithTotals } from "~/lib/api-types";
+import { civilMoment, civilToday } from "~/lib/civil-date";
 import {
   getIncomeTotals,
   INCOME_KIND_LABELS,
@@ -55,58 +53,66 @@ import {
   PAYMENT_METHODS,
   roundToCents,
 } from "~/lib/income";
+import { includesWords } from "~/lib/search-match";
 import { cn } from "~/lib/utils";
-import { es } from "date-fns/locale";
 
-/** Centinela del select: Radix no admite un item con valor vacío. */
-const NO_PAYMENT_METHOD = "__sin_registrar__";
+/** Radix no admite una opción con valor vacío. */
+const NO_METHOD = "sin-registrar";
 
-/** Campo de impuesto: vacío es válido, cualquier número debe ser >= 0. */
-const taxField = z
-  .string()
-  .refine((value) => value === "" || Number.parseFloat(value) >= 0, {
-    message: "No puede ser negativo",
-  });
+const MAX_PROJECT_CHIPS = 4;
 
-const incomeFormSchema = z
-  .object({
-    amount: z
-      .string()
-      .min(1, "Ingresa cuánto cobraste")
-      .refine((value) => Number.parseFloat(value) > 0, {
-        message: "El monto debe ser mayor a 0",
-      }),
-    iva: taxField,
-    isr: taxField,
-    description: z.string().trim().max(120, "Máximo 120 caracteres"),
-    date: z.date(),
-    image: z.string().url().nullable(),
-    clientId: z.string().nullable(),
-    kind: z.string().min(1),
-    project: z.string().trim().max(60, "Máximo 60 caracteres"),
-    /** Cadena vacía significa "no registrado". */
-    paymentMethod: z.string(),
-  })
-  // Una retención mayor a lo facturado dejaría un neto negativo, que no
-  // describe ningún cobro real.
-  .superRefine((values, ctx) => {
-    const base = Number.parseFloat(values.amount);
-    const iva = Number.parseFloat(values.iva);
-    const isr = Number.parseFloat(values.isr);
+const TAXES = {
+  iva: {
+    name: "IVA",
+    label: "IVA trasladado",
+    rate: IVA_RATE,
+    percent: "16%",
+  },
+  isr: {
+    name: "Retención de ISR",
+    label: "ISR retenido",
+    rate: ISR_RETENTION_RATE,
+    percent: "10%",
+  },
+} as const;
 
-    if (!Number.isFinite(base) || !Number.isFinite(isr)) return;
+type Tax = keyof typeof TAXES;
 
-    const invoiced = base + (Number.isFinite(iva) ? iva : 0);
-    if (isr > invoiced) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["isr"],
-        message: "La retención no puede ser mayor al total facturado",
+/** `auto` sigue al monto; `manual` se queda con lo que se escribió. */
+type TaxMode = "off" | "auto" | "manual";
+
+const incomeFormSchema = (currency: string) =>
+  z
+    .object({
+      amount: amountField(currency, { isRequired: true }),
+      iva: amountField(currency),
+      isr: amountField(currency),
+      clientId: z.string().nullable(),
+      description: z.string().trim().max(200, "Máximo 200 caracteres"),
+      on: z.string(),
+      image: z.string().url().nullable(),
+      kind: z.enum(INCOME_KINDS as [IncomeKind, ...IncomeKind[]]),
+      paymentMethod: z
+        .enum(PAYMENT_METHODS as [PaymentMethod, ...PaymentMethod[]])
+        .nullable(),
+      project: z.string().trim().max(60, "Máximo 60 caracteres"),
+    })
+    .superRefine((values, ctx) => {
+      const { invoiced, isr } = getIncomeTotals({
+        amount: parseAmount(values.amount, currency) ?? 0,
+        iva: parseAmount(values.iva, currency),
+        isr: parseAmount(values.isr, currency),
       });
-    }
-  });
+      if (invoiced > 0 && isr > invoiced) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["isr"],
+          message: "No puede ser mayor a lo facturado",
+        });
+      }
+    });
 
-export type IncomeFormValues = z.infer<typeof incomeFormSchema>;
+type IncomeFormValues = z.infer<ReturnType<typeof incomeFormSchema>>;
 
 export type IncomeSubmitValues = {
   amount: number;
@@ -121,471 +127,428 @@ export type IncomeSubmitValues = {
   paymentMethod: PaymentMethod | null;
 };
 
+/** Lo que ya se sabe de un ingreso nuevo al abrir el formulario. */
+export type IncomeDraft = Partial<Omit<IncomeSubmitValues, "date" | "image">>;
+
 type IncomeFormProps = {
-  clients: ClientOption[];
-  /** Crea un cliente desde el propio formulario y devuelve su id. */
+  clients: ClientWithTotals[];
   onCreateClient: (name: string) => Promise<string | null>;
-  /** Proyectos ya usados, para no volver a escribirlos igual. */
-  projectSuggestions: string[];
-  defaultValues?: Partial<IncomeFormValues>;
+  /** Proyectos ya usados, del más reciente al más viejo. */
+  projects: { name: string; clientId: string | null }[];
+  /** El ingreso que se edita; sin él, es uno nuevo. */
+  income?: IncomeSubmitValues;
+  draft?: IncomeDraft;
   onSubmit: (values: IncomeSubmitValues) => void;
   onCancel: () => void;
+  onDelete?: () => void;
   isPending?: boolean;
-  submitLabel?: string;
 };
-
-/** Lee un campo numérico del formulario tratando lo inválido como cero. */
-function readNumber(value: string) {
-  const parsed = Number.parseFloat(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-}
-
-/** Campo vacío significa "no aplica", no "cero". */
-function readOptionalNumber(value: string) {
-  if (value.trim() === "") return null;
-  const parsed = Number.parseFloat(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
 
 export function IncomeForm({
   clients,
   onCreateClient,
-  projectSuggestions,
-  defaultValues,
+  projects,
+  income,
+  draft,
   onSubmit,
   onCancel,
+  onDelete,
   isPending,
-  submitLabel = "Guardar ingreso",
 }: IncomeFormProps) {
-  const { formatAmount } = useAppSettings();
+  const { currency, timeZone } = useAppSettings();
+  const today = useToday(timeZone);
+  const initial = income ?? draft;
 
   const [isUploading, setIsUploading] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [hasDetails, setHasDetails] = useState(
+    Boolean(
+      initial?.project ??
+        initial?.paymentMethod ??
+        (initial?.kind && initial.kind !== "OTRO"),
+    ),
+  );
 
+  const taxText = (tax: Tax, amount: number | null) =>
+    amount
+      ? amountToText(roundToCents(amount * TAXES[tax].rate), currency)
+      : "";
+
+  const [modes, setModes] = useState<Record<Tax, TaxMode>>(() => {
+    const modeOf = (tax: Tax): TaxMode => {
+      const saved = initial?.[tax] ?? null;
+      if (saved === null) return "off";
+      return amountToText(saved, currency) ===
+        taxText(tax, initial?.amount ?? null)
+        ? "auto"
+        : "manual";
+    };
+    return { iva: modeOf("iva"), isr: modeOf("isr") };
+  });
+
+  const schema = useMemo(() => incomeFormSchema(currency), [currency]);
   const form = useForm<IncomeFormValues>({
-    resolver: zodResolver(incomeFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
-      amount: "",
-      iva: "",
-      isr: "",
-      description: "",
-      date: new Date(),
-      image: null,
-      clientId: null,
-      kind: "OTRO",
-      project: "",
-      paymentMethod: "",
-      ...defaultValues,
+      amount: amountToText(initial?.amount, currency),
+      iva: amountToText(initial?.iva, currency),
+      isr: amountToText(initial?.isr, currency),
+      clientId: initial?.clientId ?? null,
+      description: initial?.description ?? "",
+      on: income ? civilToday(timeZone, income.date) : today,
+      image: income?.image ?? null,
+      kind: initial?.kind ?? "OTRO",
+      paymentMethod: initial?.paymentMethod ?? null,
+      project: initial?.project ?? "",
     },
   });
 
   const discardReceipt = useDiscardReceipt();
 
-  /**
-   * Si el usuario sube la factura y luego cancela, esa imagen nunca quedará
-   * ligada a un ingreso: la soltamos para no dejar basura en el store.
-   */
+  /** La factura subida a un ingreso que no se guardó no le sirve a nadie. */
   const handleCancel = () => {
     const current = form.getValues("image");
-    if (current && current !== defaultValues?.image) {
-      discardReceipt(current);
-    }
+    if (current && current !== income?.image) discardReceipt(current);
     onCancel();
   };
 
-  const base = readNumber(form.watch("amount"));
   const totals = getIncomeTotals({
-    amount: base,
-    iva: readOptionalNumber(form.watch("iva")),
-    isr: readOptionalNumber(form.watch("isr")),
+    amount: parseAmount(form.watch("amount"), currency) ?? 0,
+    iva: parseAmount(form.watch("iva"), currency),
+    isr: parseAmount(form.watch("isr"), currency),
   });
+  const hasTaxes = modes.iva !== "off" || modes.isr !== "off";
+
+  const setTax = (tax: Tax, mode: TaxMode) => {
+    setModes((current) => ({ ...current, [tax]: mode }));
+    if (mode !== "manual") {
+      const text = mode === "auto" ? taxText(tax, totals.base) : "";
+      form.setValue(tax, text, { shouldValidate: form.formState.isSubmitted });
+    }
+  };
+
+  const clientId = form.watch("clientId");
+  const project = form.watch("project").trim();
+  const projectChips = projects
+    .filter(
+      (option) =>
+        (!clientId || option.clientId === clientId) &&
+        option.name !== project &&
+        includesWords(option.name, project),
+    )
+    .filter(
+      ({ name }, index, all) =>
+        all.findIndex((other) => other.name === name) === index,
+    )
+    .slice(0, MAX_PROJECT_CHIPS);
 
   const handleSubmit = form.handleSubmit((values) =>
     onSubmit({
-      amount: Number.parseFloat(values.amount),
-      iva: readOptionalNumber(values.iva),
-      isr: readOptionalNumber(values.isr),
+      amount: parseAmount(values.amount, currency) ?? 0,
+      iva: parseAmount(values.iva, currency),
+      isr: parseAmount(values.isr, currency),
       description: values.description.trim() || null,
-      date: values.date,
+      date: civilMoment(values.on, timeZone, income?.date),
       image: values.image,
       clientId: values.clientId,
-      kind: values.kind as IncomeKind,
+      kind: values.kind,
       project: values.project.trim() || null,
-      paymentMethod: (values.paymentMethod || null) as PaymentMethod | null,
+      paymentMethod: values.paymentMethod,
     }),
   );
 
   return (
     <Form {...form}>
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <FormField
-          control={form.control}
-          name="amount"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Monto cobrado</FormLabel>
-              <FormControl>
-                <Input
-                  {...field}
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min="0"
-                  placeholder="0.00"
-                  autoFocus
-                  className="text-lg font-medium tabular-nums"
-                />
-              </FormControl>
-              <FormDescription>
-                Lo que cobraste antes de impuestos. Si facturaste, es el
-                subtotal.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <div className="grid gap-4 sm:grid-cols-2">
+      <form onSubmit={handleSubmit} noValidate>
+        <ModalBody>
           <FormField
             control={form.control}
-            name="iva"
-            render={({ field }) => (
+            name="amount"
+            render={({ field: { onChange, ...field } }) => (
               <FormItem>
-                {/* "(opcional)" vive en la descripción y no en la etiqueta:
-                    en la columna angosta partía el renglón en dos. */}
-                <div className="flex items-center justify-between gap-2">
-                  <FormLabel>IVA</FormLabel>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="h-auto px-2 py-1 text-xs"
-                    disabled={base === 0}
-                    aria-label="Calcular el IVA como 16% del monto cobrado"
-                    onClick={() =>
-                      field.onChange(String(roundToCents(base * IVA_RATE)))
-                    }
-                  >
-                    Usar 16%
-                  </Button>
-                </div>
+                <FormLabel>Monto</FormLabel>
                 <FormControl>
-                  <Input
+                  <MoneyInput
                     {...field}
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    className="tabular-nums"
+                    isHero
+                    autoFocus={!income}
+                    onValueChange={(text) => {
+                      onChange(text);
+                      const amount = parseAmount(text, currency);
+                      for (const tax of ["iva", "isr"] as const) {
+                        if (modes[tax] === "auto") {
+                          form.setValue(tax, taxText(tax, amount));
+                        }
+                      }
+                    }}
                   />
                 </FormControl>
                 <FormDescription>
-                  Opcional. Se suma a lo que cobraste.
+                  Antes de impuestos. Si facturaste, es el subtotal.
                 </FormDescription>
                 <FormMessage />
               </FormItem>
             )}
           />
 
-          <FormField
-            control={form.control}
-            name="isr"
-            render={({ field }) => (
-              <FormItem>
-                <div className="flex items-center justify-between gap-2">
-                  <FormLabel>ISR retenido</FormLabel>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    className="h-auto px-2 py-1 text-xs"
-                    disabled={base === 0}
-                    aria-label="Calcular el ISR como 10% del monto cobrado"
-                    onClick={() =>
-                      field.onChange(
-                        String(roundToCents(base * ISR_RETENTION_RATE)),
-                      )
-                    }
-                  >
-                    Usar 10%
-                  </Button>
-                </div>
-                <FormControl>
-                  <Input
-                    {...field}
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0"
-                    placeholder="0.00"
-                    className="tabular-nums"
-                  />
-                </FormControl>
-                <FormDescription>
-                  Opcional. Lo que te retuvo quien te pagó.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <FormField
-          control={form.control}
-          name="clientId"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Cliente</FormLabel>
-              <FormControl>
-                <ClientCombobox
-                  value={field.value}
-                  onChange={field.onChange}
-                  clients={clients}
-                  onCreate={onCreateClient}
-                  disabled={isPending}
-                />
-              </FormControl>
-              <FormDescription>
-                Opcional. Quién te pagó. Puedes crear uno escribiendo su nombre.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField
-            control={form.control}
-            name="kind"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Tipo</FormLabel>
-                <Select value={field.value} onValueChange={field.onChange}>
-                  <FormControl>
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {INCOME_KINDS.map((kind) => (
-                      <SelectItem key={kind} value={kind}>
-                        {INCOME_KIND_LABELS[kind]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormDescription>
-                  Sólo algunos llevan retención.
-                </FormDescription>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="paymentMethod"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Cómo te pagaron</FormLabel>
-                <Select
-                  value={field.value === "" ? NO_PAYMENT_METHOD : field.value}
-                  onValueChange={(value) =>
-                    field.onChange(value === NO_PAYMENT_METHOD ? "" : value)
+          <fieldset className="space-y-4">
+            <legend className="sr-only">Impuestos</legend>
+            <div className="flex flex-wrap gap-2">
+              {(["iva", "isr"] as const).map((tax) => (
+                <ToggleChip
+                  key={tax}
+                  isOn={modes[tax] !== "off"}
+                  onClick={() =>
+                    setTax(tax, modes[tax] === "off" ? "auto" : "off")
                   }
                 >
-                  <FormControl>
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                  </FormControl>
-                  <SelectContent>
-                    {/* Radix no admite un SelectItem con value vacío, así que
-                        "sin registrar" necesita un valor centinela. */}
-                    <SelectItem value={NO_PAYMENT_METHOD}>
-                      Sin registrar
-                    </SelectItem>
-                    {PAYMENT_METHODS.map((method) => (
-                      <SelectItem key={method} value={method}>
-                        {PAYMENT_METHOD_LABELS[method]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormDescription>Opcional.</FormDescription>
+                  {TAXES[tax].name}
+                  {modes[tax] === "manual" ? null : ` ${TAXES[tax].percent}`}
+                </ToggleChip>
+              ))}
+            </div>
+            {hasTaxes ? (
+              <>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {(["iva", "isr"] as const).map((tax) =>
+                    modes[tax] === "off" ? null : (
+                      <FormField
+                        key={tax}
+                        control={form.control}
+                        name={tax}
+                        render={({ field: { onChange, ...field } }) => (
+                          <FormItem className="min-w-0 content-start">
+                            <FormLabel>{TAXES[tax].label}</FormLabel>
+                            <FormControl>
+                              <MoneyInput
+                                {...field}
+                                onValueChange={(text) => {
+                                  onChange(text);
+                                  if (text !== field.value) {
+                                    setTax(tax, "manual");
+                                  }
+                                }}
+                                action={
+                                  modes[tax] === "manual" ? (
+                                    <Button
+                                      type="button"
+                                      variant="secondary"
+                                      size="sm"
+                                      className="h-7 shrink-0 px-2 text-xs"
+                                      disabled={totals.base === 0}
+                                      onClick={() => setTax(tax, "auto")}
+                                    >
+                                      {`Calcular ${TAXES[tax].percent}`}
+                                    </Button>
+                                  ) : null
+                                }
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    ),
+                  )}
+                </div>
+                <div className="flex items-baseline justify-between gap-4 border-t pt-3">
+                  <span className="text-ui">Llega a tu cuenta</span>
+                  <output className="text-figure font-medium">
+                    <MoneyFigure value={roundToCents(totals.net)} />
+                  </output>
+                </div>
+              </>
+            ) : null}
+          </fieldset>
+
+          <FormField
+            control={form.control}
+            name="clientId"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel id="ingreso-cliente" htmlFor={undefined}>
+                  Cliente
+                </FormLabel>
+                <FormControl>
+                  <ClientPicker
+                    aria-labelledby="ingreso-cliente"
+                    clients={clients}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    onCreate={onCreateClient}
+                  />
+                </FormControl>
                 <FormMessage />
               </FormItem>
             )}
           />
-        </div>
 
-        <FormField
-          control={form.control}
-          name="project"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Proyecto</FormLabel>
-              <FormControl>
-                <Input
-                  {...field}
-                  list="proyectos-usados"
-                  placeholder="Ej: Rediseño de marca"
-                  autoComplete="off"
-                />
-              </FormControl>
-              {/* Sugerencias de lo ya escrito, para que un mismo trabajo no
-                  termine partido en tres variantes del mismo nombre. */}
-              <datalist id="proyectos-usados">
-                {projectSuggestions.map((project) => (
-                  <option key={project} value={project} />
-                ))}
-              </datalist>
-              <FormDescription>
-                Opcional. Junta varios cobros de un mismo trabajo.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+          <FormField
+            control={form.control}
+            name="description"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Concepto</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    placeholder="Factura 128, diseño de marca"
+                    autoComplete="off"
+                  />
+                </FormControl>
+                <FormDescription>
+                  Opcional. Sin él verás el nombre del cliente.
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-        <FormField
-          control={form.control}
-          name="description"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Concepto</FormLabel>
-              <FormControl>
-                <Textarea
-                  {...field}
-                  rows={2}
-                  placeholder="Ej: Factura 128, diseño de marca"
-                  className="resize-none"
-                />
-              </FormControl>
-              <FormDescription>
-                Opcional. Sirve para reconocer el cobro en la lista.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        <FormField
-          control={form.control}
-          name="date"
-          render={({ field }) => (
-            <FormItem className="flex flex-col">
-              <FormLabel>Fecha de cobro</FormLabel>
-              <div className="flex flex-wrap items-center gap-2">
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <FormControl>
-                      <Button
-                        variant="outline"
-                        className={cn(
-                          "flex-1 justify-start text-left font-normal",
-                          !field.value && "text-muted-foreground",
-                        )}
-                      >
-                        <CalendarIcon className="mr-2 size-4" />
-                        {field.value
-                          ? formatLongDate(field.value)
-                          : "Selecciona una fecha"}
-                      </Button>
-                    </FormControl>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={field.value}
-                      onSelect={(date) => date && field.onChange(date)}
-                      disabled={(date) => date > new Date()}
-                      locale={es}
-                      initialFocus
+          <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
+            <FormField
+              control={form.control}
+              name="on"
+              render={({ field }) => (
+                <FormItem className="min-w-0">
+                  <FormLabel>Fecha</FormLabel>
+                  <FormControl>
+                    <DateField
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      max={today}
                     />
-                  </PopoverContent>
-                </Popover>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => field.onChange(new Date())}
-                >
-                  Hoy
-                </Button>
-              </div>
-              <FormDescription>
-                No puedes registrar cobros con fecha futura.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="image"
+              render={({ field }) => (
+                <FormItem className="min-w-0">
+                  <FormLabel htmlFor={undefined}>Factura</FormLabel>
+                  <ReceiptField
+                    kind="factura"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onUploadingChange={setIsUploading}
+                    onPreview={setPreviewUrl}
+                    disabled={isPending}
+                  />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+
+          {hasDetails ? (
+            <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
+              <FormField
+                control={form.control}
+                name="kind"
+                render={({ field }) => (
+                  <FormItem className="min-w-0">
+                    <FormLabel>Tipo</FormLabel>
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {INCOME_KINDS.map((kind) => (
+                          <SelectItem key={kind} value={kind}>
+                            {INCOME_KIND_LABELS[kind]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="paymentMethod"
+                render={({ field }) => (
+                  <FormItem className="min-w-0">
+                    <FormLabel>Cómo te pagaron</FormLabel>
+                    <Select
+                      value={field.value ?? NO_METHOD}
+                      onValueChange={(value) =>
+                        field.onChange(value === NO_METHOD ? null : value)
+                      }
+                    >
+                      <FormControl>
+                        <SelectTrigger className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value={NO_METHOD}>Sin registrar</SelectItem>
+                        {PAYMENT_METHODS.map((method) => (
+                          <SelectItem key={method} value={method}>
+                            {PAYMENT_METHOD_LABELS[method]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="project"
+                render={({ field }) => (
+                  <FormItem className="sm:col-span-2">
+                    <FormLabel>Proyecto</FormLabel>
+                    <FormControl>
+                      <Input
+                        {...field}
+                        placeholder="Rediseño de marca"
+                        autoComplete="off"
+                      />
+                    </FormControl>
+                    {projectChips.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {projectChips.map(({ name }) => (
+                          <button
+                            key={name}
+                            type="button"
+                            className={cn(CHIP_CLASS, "hover:bg-accent/50")}
+                            onClick={() => field.onChange(name)}
+                          >
+                            <span className="truncate">{name}</span>
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+          ) : (
+            <div className="-mt-2 -ml-2.5">
+              <AddFieldButton onClick={() => setHasDetails(true)}>
+                Agregar tipo, forma de pago o proyecto
+              </AddFieldButton>
+            </div>
           )}
+        </ModalBody>
+
+        <FormFooter
+          submitLabel={income ? "Guardar cambios" : "Registrar ingreso"}
+          isPending={isPending}
+          isBlocked={isUploading}
+          onCancel={handleCancel}
+          onDelete={onDelete}
         />
-
-        <FormField
-          control={form.control}
-          name="image"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Factura</FormLabel>
-              <FormControl>
-                <ReceiptField
-                  kind="factura"
-                  value={field.value}
-                  onChange={field.onChange}
-                  onUploadingChange={setIsUploading}
-                  onPreview={setPreviewUrl}
-                  disabled={isPending}
-                />
-              </FormControl>
-              <FormDescription>
-                Opcional. Guarda el comprobante del cobro para tenerlo a la
-                mano.
-              </FormDescription>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* El desglose evita la duda de siempre: qué se suma, qué se resta y
-            cuánto termina llegando a la cuenta. */}
-        <div className="bg-muted/50 space-y-2 rounded-lg border p-3 text-sm">
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-muted-foreground">Cobrado</span>
-            <span className="tabular-nums">{formatAmount(totals.base)}</span>
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-muted-foreground">IVA trasladado</span>
-            <span className="tabular-nums">+ {formatAmount(totals.iva)}</span>
-          </div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-muted-foreground">ISR retenido</span>
-            <span className="tabular-nums">- {formatAmount(totals.isr)}</span>
-          </div>
-          <Separator />
-          <div className="flex items-baseline justify-between gap-2 font-medium">
-            <span>Te queda</span>
-            <span className="tabular-nums">{formatAmount(totals.net)}</span>
-          </div>
-        </div>
-
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleCancel}
-            disabled={isPending}
-          >
-            Cancelar
-          </Button>
-          <Button type="submit" disabled={Boolean(isPending) || isUploading}>
-            {isPending
-              ? "Guardando…"
-              : isUploading
-                ? "Subiendo factura…"
-                : submitLabel}
-          </Button>
-        </div>
       </form>
 
       <ReceiptViewer url={previewUrl} onClose={() => setPreviewUrl(null)} />

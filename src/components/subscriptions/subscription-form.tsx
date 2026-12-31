@@ -1,17 +1,18 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, Plus } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 import { SegmentedControl } from "~/components/common/segmented-control";
+import { AddFieldButton } from "~/components/forms/add-field-button";
 import { CategoryPicker } from "~/components/forms/category-picker";
-import { CHIP_CLASS } from "~/components/forms/chip";
 import { CountStepper } from "~/components/forms/count-stepper";
 import { DateField } from "~/components/forms/date-field";
+import { FormFooter } from "~/components/forms/form-footer";
 import { MoneyInput } from "~/components/forms/money-input";
+import { ToggleChip } from "~/components/forms/toggle-chip";
 import { Button } from "~/components/ui/button";
 import {
   Form,
@@ -24,7 +25,7 @@ import {
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
-import { ModalBody, ModalFooter } from "~/components/ui/responsive-modal";
+import { ModalBody } from "~/components/ui/responsive-modal";
 import { Switch } from "~/components/ui/switch";
 import { Textarea } from "~/components/ui/textarea";
 import { useAppSettings } from "~/hooks/use-app-settings";
@@ -40,7 +41,6 @@ import {
   type RecurrenceUnit,
 } from "~/lib/recurring";
 import { MAX_REMINDERS, REMINDER_OPTIONS } from "~/lib/subscriptions";
-import { cn } from "~/lib/utils";
 
 const MAX_EVERY = 24;
 /** Hasta dónde se puede fechar el primer cobro hacia atrás. */
@@ -310,22 +310,14 @@ export function SubscriptionForm({
                 {REMINDER_OPTIONS.map(({ days, label }) => {
                   const isOn = daysBefore.includes(days);
                   return (
-                    <button
+                    <ToggleChip
                       key={days}
-                      type="button"
-                      aria-pressed={isOn}
+                      isOn={isOn}
                       disabled={!isOn && daysBefore.length >= MAX_REMINDERS}
                       onClick={() => toggleReminder(days)}
-                      className={cn(
-                        CHIP_CLASS,
-                        isOn
-                          ? "bg-accent border-ring font-medium"
-                          : "hover:bg-accent/50",
-                      )}
                     >
-                      {isOn ? <Check aria-hidden className="size-3.5" /> : null}
                       {label}
-                    </button>
+                    </ToggleChip>
                   );
                 })}
               </div>
@@ -435,42 +427,15 @@ export function SubscriptionForm({
           ) : null}
         </ModalBody>
 
-        <ModalFooter>
-          <Button
-            type="button"
-            variant="outline"
-            className="max-md:hidden"
-            onClick={onCancel}
-            disabled={isPending}
-          >
-            Cancelar
-          </Button>
-          <Button
-            type="submit"
-            className="max-md:h-11 max-md:flex-1"
-            disabled={isPending}
-          >
-            {subscription ? "Guardar cambios" : "Registrar suscripción"}
-          </Button>
-        </ModalFooter>
+        <FormFooter
+          submitLabel={
+            subscription ? "Guardar cambios" : "Registrar suscripción"
+          }
+          isPending={isPending}
+          onCancel={onCancel}
+        />
       </form>
     </Form>
-  );
-}
-
-function AddFieldButton(props: React.ComponentProps<typeof Button>) {
-  const { children, ...rest } = props;
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      className="text-muted-foreground font-normal"
-      {...rest}
-    >
-      <Plus />
-      {children}
-    </Button>
   );
 }
 

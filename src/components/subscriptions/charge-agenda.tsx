@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { CategoryIcon } from "~/components/common/category-icon";
 import { EmptyState } from "~/components/common/empty-state";
-import { RowsSkeleton } from "~/components/expenses/expense-list";
+import { RowsSkeleton } from "~/components/common/list-row";
 import { Button } from "~/components/ui/button";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import type { Subscription } from "~/lib/api-types";

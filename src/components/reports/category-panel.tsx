@@ -10,7 +10,7 @@ import { EmptyState } from "~/components/common/empty-state";
 import { InfoHint } from "~/components/common/info-hint";
 import { Panel } from "~/components/common/panel";
 import { SegmentedControl } from "~/components/common/segmented-control";
-import { RowsSkeleton } from "~/components/expenses/expense-list";
+import { RowsSkeleton } from "~/components/common/list-row";
 import type { usePeriod } from "~/components/providers/period-provider";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";

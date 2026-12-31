@@ -49,7 +49,8 @@ export function withToasts<
   error: string;
   /** Lo reversible no pide confirmación: se hace y se ofrece deshacerlo. */
   undo?: () => void;
-  onDone?: (result: NonNullable<T["result"]>) => void;
+  /** Si devuelve una promesa, la mutación sigue pendiente hasta que termina. */
+  onDone?: (result: NonNullable<T["result"]>) => void | Promise<unknown>;
 }) {
   return {
     onSuccess: (data: T) => {
@@ -63,7 +64,7 @@ export function withToasts<
           undo ? { action: { label: "Deshacer", onClick: undo } } : undefined,
         );
       }
-      onDone?.(data.result as NonNullable<T["result"]>);
+      return onDone?.(data.result as NonNullable<T["result"]>);
     },
     onError: (cause: unknown) => {
       toast.error(errorMessage(cause, error));

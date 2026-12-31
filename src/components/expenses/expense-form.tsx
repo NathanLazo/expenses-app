@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -11,8 +10,10 @@ import {
   useDiscardReceipt,
 } from "~/components/expenses/receipt-field";
 import { ReceiptViewer } from "~/components/expenses/receipt-viewer";
+import { AddFieldButton } from "~/components/forms/add-field-button";
 import { CategoryPicker } from "~/components/forms/category-picker";
 import { DateField } from "~/components/forms/date-field";
+import { FormFooter } from "~/components/forms/form-footer";
 import { MoneyInput } from "~/components/forms/money-input";
 import { Button } from "~/components/ui/button";
 import {
@@ -25,7 +26,7 @@ import {
   FormMessage,
 } from "~/components/ui/form";
 import { Input } from "~/components/ui/input";
-import { ModalBody, ModalFooter } from "~/components/ui/responsive-modal";
+import { ModalBody } from "~/components/ui/responsive-modal";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { useToday } from "~/hooks/use-today";
 import { amountField, amountToText, parseAmount } from "~/lib/amount";
@@ -38,7 +39,7 @@ const expenseFormSchema = (currency: string) =>
     .object({
       amount: amountField(currency, { isRequired: true }),
       iva: amountField(currency),
-      description: z.string().trim().max(120, "Máximo 120 caracteres"),
+      description: z.string().trim().max(200, "Máximo 200 caracteres"),
       categoryId: z.string().min(1, "Elige una categoría"),
       on: z.string(),
       image: z.string().url().nullable(),
@@ -282,49 +283,21 @@ export function ExpenseForm({
               )}
             />
           ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground -mt-2 -ml-2.5 font-normal"
-              onClick={() => setHasIva(true)}
-            >
-              <Plus />
-              Agregar IVA
-            </Button>
+            <div className="-mt-2 -ml-2.5">
+              <AddFieldButton onClick={() => setHasIva(true)}>
+                Agregar IVA
+              </AddFieldButton>
+            </div>
           )}
         </ModalBody>
 
-        <ModalFooter>
-          {onDelete ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="text-destructive hover:text-destructive hover:bg-destructive/10 mr-auto -ml-2 px-2"
-              disabled={isPending}
-              onClick={onDelete}
-            >
-              <Trash2 />
-              Eliminar
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="outline"
-            className="max-md:hidden"
-            onClick={handleCancel}
-            disabled={isPending}
-          >
-            Cancelar
-          </Button>
-          <Button
-            type="submit"
-            className="max-md:h-11 max-md:flex-1"
-            disabled={Boolean(isPending) || isUploading}
-          >
-            {expense ? "Guardar cambios" : "Registrar gasto"}
-          </Button>
-        </ModalFooter>
+        <FormFooter
+          submitLabel={expense ? "Guardar cambios" : "Registrar gasto"}
+          isPending={isPending}
+          isBlocked={isUploading}
+          onCancel={handleCancel}
+          onDelete={onDelete}
+        />
       </form>
 
       <ReceiptViewer url={previewUrl} onClose={() => setPreviewUrl(null)} />

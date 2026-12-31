@@ -8,12 +8,13 @@ import { CategoryIcon } from "~/components/common/category-icon";
 import { EmptyState } from "~/components/common/empty-state";
 import { InfoHint } from "~/components/common/info-hint";
 import { Panel } from "~/components/common/panel";
-import { RowsSkeleton } from "~/components/expenses/expense-list";
+import { RowsSkeleton } from "~/components/common/list-row";
 import { Button } from "~/components/ui/button";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { createHref } from "~/hooks/use-create-param";
 import { formatPercent } from "~/lib/format";
+import { clientLook, NO_CLIENT } from "~/lib/income";
 import type { RouterOutputs } from "~/trpc/react";
 
 type IncomeByClient = NonNullable<
@@ -78,41 +79,36 @@ export function IncomePanel({
         />
       ) : (
         <ul>
-          {clients.map(({ clientId, name, icon, color, count, net, share }) => (
-            <li key={clientId ?? "sin-cliente"}>
-              <Link
-                href={`/income?cliente=${clientId ?? "ninguno"}`}
-                className="hover:bg-accent/50 focus-visible:ring-ring/50 grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
-              >
-                <CategoryIcon
-                  icon={icon ?? name.slice(0, 1)}
-                  color={color ?? "#8e8ea0"}
-                  size="sm"
-                />
-                <span className="min-w-0 space-y-1.5">
-                  <span className="text-ui block truncate font-medium">
-                    {name}
-                    <span className="text-muted-foreground font-normal">
-                      {count === 1 ? " 1 ingreso" : ` ${count} ingresos`}
+          {clients.map(({ clientId, count, net, share, ...client }) => {
+            const { name, icon, color } = clientLook(client);
+            return (
+              <li key={clientId ?? NO_CLIENT}>
+                <Link
+                  href={`/income?cliente=${clientId ?? NO_CLIENT}`}
+                  className="hover:bg-accent/50 focus-visible:ring-ring/50 grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
+                >
+                  <CategoryIcon icon={icon} color={color} size="sm" />
+                  <span className="min-w-0 space-y-1.5">
+                    <span className="text-ui block truncate font-medium">
+                      {name}
+                      <span className="text-muted-foreground font-normal">
+                        {count === 1 ? " 1 ingreso" : ` ${count} ingresos`}
+                      </span>
+                    </span>
+                    <Bullet value={net} scale={scale} color={color} />
+                  </span>
+                  <span className="text-right tabular-nums">
+                    <span className="text-ui block font-medium">
+                      {formatAmount(net)}
+                    </span>
+                    <span className="text-muted-foreground block text-xs">
+                      {formatPercent(share)}
                     </span>
                   </span>
-                  <Bullet
-                    value={net}
-                    scale={scale}
-                    color={color ?? "var(--chart-3)"}
-                  />
-                </span>
-                <span className="text-right tabular-nums">
-                  <span className="text-ui block font-medium">
-                    {formatAmount(net)}
-                  </span>
-                  <span className="text-muted-foreground block text-xs">
-                    {formatPercent(share)}
-                  </span>
-                </span>
-              </Link>
-            </li>
-          ))}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
     </Panel>

@@ -1,0 +1,83 @@
+"use client";
+
+import { Download, Search } from "lucide-react";
+
+import { SegmentedControl } from "~/components/common/segmented-control";
+import { PAGE_SEARCH_PROPS } from "~/components/layout/use-shortcuts";
+import { Button } from "~/components/ui/button";
+import { Input } from "~/components/ui/input";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip";
+
+export type ListOrder = "fecha" | "monto";
+
+const ORDERS = [
+  { value: "fecha", label: "Fecha" },
+  { value: "monto", label: "Monto" },
+] as const;
+
+/** Buscar, ordenar y descargar una lista de movimientos. `/` enfoca el buscador
+ *  y Escape lo limpia. */
+export function ListToolbar({
+  searchLabel,
+  search,
+  onSearchChange,
+  order,
+  onOrderChange,
+  onExport,
+}: {
+  searchLabel: string;
+  search: string;
+  onSearchChange: (text: string) => void;
+  order: ListOrder;
+  onOrderChange: (order: ListOrder) => void;
+  /** Sin él, no hay nada que descargar. */
+  onExport?: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-2 p-2">
+      <div className="relative min-w-0 flex-1">
+        <Search
+          aria-hidden
+          className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+        />
+        <Input
+          {...PAGE_SEARCH_PROPS}
+          type="search"
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") onSearchChange("");
+          }}
+          placeholder="Buscar"
+          aria-label={searchLabel}
+          className="h-8 border-transparent bg-transparent pl-9 shadow-none dark:bg-transparent"
+        />
+      </div>
+      <SegmentedControl
+        label="Ordenar por"
+        options={ORDERS}
+        value={order}
+        onValueChange={onOrderChange}
+      />
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-muted-foreground size-8"
+            aria-label="Descargar la lista en CSV"
+            disabled={!onExport}
+            onClick={onExport}
+          >
+            <Download />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Descargar CSV</TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}
