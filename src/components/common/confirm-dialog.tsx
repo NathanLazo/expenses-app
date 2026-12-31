@@ -17,6 +17,10 @@ type ConfirmDialogProps = {
   onOpenChange: (open: boolean) => void;
   title: string;
   description: React.ReactNode;
+  /** Lo que haya que elegir antes de confirmar. */
+  children?: React.ReactNode;
+  /** Todavía falta elegir algo. */
+  isBlocked?: boolean;
   confirmLabel?: string;
   cancelLabel?: string;
   isPending?: boolean;
@@ -30,6 +34,8 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
+  children,
+  isBlocked,
   confirmLabel = "Confirmar",
   cancelLabel = "Cancelar",
   isPending,
@@ -45,12 +51,13 @@ export function ConfirmDialog({
             <div className="text-muted-foreground text-sm">{description}</div>
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isPending}>
             {cancelLabel}
           </AlertDialogCancel>
           <AlertDialogAction
-            disabled={isPending}
+            disabled={Boolean(isPending) || isBlocked}
             onClick={(event) => {
               // Se cierra desde el `onSuccess` de la mutación, no al hacer clic.
               event.preventDefault();

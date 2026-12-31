@@ -4,6 +4,30 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * `hover:` es "aquí responde". Con ratón responde al pasar; con el dedo no hay
+ * hover que valga (se queda pegado tras el toque), así que responde al pisar.
+ */
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+  @media not ((hover: hover) and (pointer: fine)) {
+    &:active {
+      @slot;
+    }
+  }
+}
+
+/*
+ * Al cerrar un menú o un diálogo, el foco vuelve a su botón y el navegador le
+ * pinta el anillo aunque todo haya sido con el ratón. Donde se escribe, el
+ * anillo se ve siempre.
+ */
+@custom-variant focus-visible (&:focus-visible:where(input, textarea, :root:not([data-input="pointer"]) *));
+
+/*
  * Sistema de diseño de la plataforma. Los tokens vienen de DESIGN.md:
  * paleta gris-violeta desaturada alrededor de #8e8ea0, tipografía del sistema,
  * rejilla de 8px, radio base de 5px y movimiento uniforme de 400ms.
@@ -36,11 +60,29 @@
   --text-heading--line-height: 1.5;
   --text-heading--font-weight: 600;
 
-  /* Easing de marca: el `ease` del documento. Las quint se reservan para el
-     feedback inmediato, donde 400ms se sentiría lento. */
-  --ease-brand: ease;
-  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in-out-quint: cubic-bezier(0.77, 0, 0.175, 1);
+  /*
+   * Escala de producto: seis tamaños cargan toda la interfaz. `ui` es el texto
+   * de filas y controles, `title` el de los paneles, `figure` una cifra dentro
+   * de un panel y `hero` la única cifra protagonista de cada pantalla.
+   */
+  --text-ui: 0.8125rem;
+  --text-ui--line-height: 1.25rem;
+  --text-title: 0.9375rem;
+  --text-title--line-height: 1.375rem;
+  --text-figure: 1.375rem;
+  --text-figure--line-height: 1.75rem;
+  --text-hero: clamp(2.5rem, 1.75rem + 2.4vw, 3.5rem);
+  --text-hero--line-height: 1.05;
+
+  /*
+   * Curvas. `out` es la de todo lo que entra o responde, `in-out` la de lo que
+   * se mueve en pantalla y `drawer` la de las hojas. Nunca `ease-in`.
+   */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* La de cualquier `transition-*` que no pida otra. */
+  --default-transition-timing-function: var(--ease-out);
 }
 
 @theme inline {
@@ -80,6 +122,11 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-chart-label: var(--chart-label);
+  --color-chart-tooltip-background: var(--chart-tooltip-background);
+  --color-chart-tooltip-foreground: var(--chart-tooltip-foreground);
+  --color-chart-tooltip-muted: var(--chart-tooltip-muted);
+  --color-track: var(--track);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -94,12 +141,8 @@
   /* 5px. Todo el resto de la escala se deriva de aquí. */
   --radius: 0.3125rem;
 
-  /* Duraciones del documento: las tres son iguales a propósito, para que
-     ninguna transición sorprenda. Se usan en revelados y cambios de estado
-     de superficie, no en hover de botones. */
-  --motion-fast: 400ms;
-  --motion-base: 400ms;
-  --motion-slow: 400ms;
+  /* Alto del encabezado de página, compartido con lo que se ancla debajo. */
+  --header-height: calc(3.25rem + env(safe-area-inset-top, 0px));
 
   /* #8e8ea0 exacto. Vive en anillos de foco, bordes activos y datos. */
   --brand: oklch(0.632 0.027 285);
@@ -137,6 +180,37 @@
   --chart-4: oklch(0.775 0.021 288);
   --chart-5: oklch(0.862 0.014 285);
 
+  /* Riel de barras y medidores: un paso más claro de la misma rampa. */
+  --track: oklch(0.932 0.007 285);
+
+  /*
+   * Contrato de color de las gráficas de bklit. Todo apunta a los tokens de
+   * arriba, así que claro y oscuro salen solos.
+   */
+  --chart-positive: var(--success);
+  --chart-negative: var(--destructive);
+  --chart-background: var(--card);
+  --chart-foreground: var(--foreground);
+  --chart-foreground-muted: var(--muted-foreground);
+  --chart-line-primary: var(--chart-1);
+  --chart-line-secondary: var(--chart-3);
+  --chart-crosshair: var(--brand);
+  --chart-grid: var(--border);
+  --chart-brush-border: var(--border);
+  --chart-label: var(--muted-foreground);
+  --chart-indicator-color: var(--foreground);
+  --chart-indicator-secondary-color: var(--border);
+  --chart-marker-background: var(--secondary);
+  --chart-marker-border: var(--border);
+  --chart-marker-foreground: var(--foreground);
+  --chart-marker-badge-background: var(--foreground);
+  --chart-marker-badge-foreground: var(--background);
+  --chart-segment-background: color-mix(in oklab, var(--brand) 8%, transparent);
+  --chart-segment-line: color-mix(in oklab, var(--brand) 45%, transparent);
+  --chart-tooltip-background: var(--popover);
+  --chart-tooltip-foreground: var(--popover-foreground);
+  --chart-tooltip-muted: var(--muted-foreground);
+
   --sidebar: oklch(0.968 0.003 285);
   --sidebar-foreground: oklch(0.19 0.012 285);
   --sidebar-primary: oklch(0.46 0.033 285);
@@ -145,6 +219,13 @@
   --sidebar-accent-foreground: oklch(0.22 0.014 285);
   --sidebar-border: oklch(0.905 0.006 285);
   --sidebar-ring: oklch(0.632 0.027 285);
+}
+
+/* Con menos movimiento nada gira: late en su sitio. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-spin: pulse 1.5s ease-in-out infinite;
+  }
 }
 
 .dark {
@@ -177,6 +258,8 @@
   --chart-4: oklch(0.52 0.028 288);
   --chart-5: oklch(0.42 0.024 285);
 
+  --track: oklch(0.312 0.012 285);
+
   --sidebar: oklch(0.2 0.008 285);
   --sidebar-foreground: oklch(0.955 0.003 285);
   --sidebar-primary: oklch(0.745 0.032 285);
@@ -188,6 +271,26 @@
 }
 
 @layer base {
+  html {
+    /* Lo que recibe el foco no debe quedar debajo del encabezado fijo. */
+    scroll-padding-top: var(--page-top);
+    scroll-padding-bottom: 5rem;
+    /* Sin jalar para recargar: se llevaría la conversación del chat. */
+    overscroll-behavior-y: contain;
+  }
+  a,
+  button,
+  label {
+    /* Responde al primer toque, sin esperar a ver si viene un segundo. */
+    touch-action: manipulation;
+  }
+  @media (pointer: coarse) {
+    button {
+      /* Dejar el dedo puesto en un botón no selecciona su texto. */
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+  }
   * {
     @apply border-border outline-ring/50;
   }
@@ -210,13 +313,170 @@
   }
 }
 
+@layer base {
+  :root {
+    /* Lo que ocupa la barra inferior del teléfono. */
+    --tab-bar-height: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+    /* Donde empieza lo legible: el encabezado fijo y un respiro. */
+    --page-top: calc(var(--header-height) + 1rem);
+  }
+  @media (width >= 48rem) {
+    :root {
+      --tab-bar-height: 0px;
+      /* En escritorio el marco baja el encabezado 0.5rem. */
+      --page-top: calc(var(--header-height) + 1.5rem);
+    }
+  }
+
+  /* Con el teclado abierto cada renglón cuenta: al escribir en el chat la barra
+     se quita y el campo queda pegado al teclado. */
+  @media (pointer: coarse) {
+    :root:has(#chat-input:focus) {
+      --tab-bar-height: 0px;
+
+      .tab-bar {
+        display: none;
+      }
+    }
+  }
+}
+
+@layer components {
+  /*
+   * Cromo que flota sobre el contenido: encabezado de página y barra inferior.
+   * Es el único vidrio de la interfaz.
+   */
+  .page-header,
+  .tab-bar {
+    background-color: color-mix(in oklab, var(--background) 80%, transparent);
+    backdrop-filter: blur(16px) saturate(1.5);
+  }
+
+  /* La línea aparece cuando hay contenido pasando por debajo. Va por CSS y no
+     con un listener de scroll; sin soporte, queda siempre visible. */
+  .page-header {
+    height: var(--header-height);
+    padding-top: env(safe-area-inset-top, 0px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  @supports (animation-timeline: scroll()) {
+    @media (not (prefers-contrast: more)) {
+      .page-header {
+        /* Si la página no se desplaza, la animación no corre y manda esto. */
+        border-color: transparent;
+        animation: page-header-edge linear both;
+        animation-timeline: scroll(root);
+        animation-range: 0 1.5rem;
+      }
+    }
+
+    @keyframes page-header-edge {
+      to {
+        border-color: var(--border);
+      }
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .page-header,
+    .tab-bar {
+      background-color: var(--background);
+      backdrop-filter: none;
+    }
+  }
+}
+
+@layer components {
+  /*
+   * Todo lo que flota: menús, popovers, tooltips, diálogos, hojas y su velo.
+   * Son transiciones y no keyframes, así que cerrar a medio abrir regresa desde
+   * donde va. Radix sólo espera a que termine una `animation` antes de
+   * desmontar: `float-exit` no mueve nada, le da el tiempo de la salida.
+   */
+  .float {
+    --float-in: 150ms;
+    --float-out: 100ms;
+    --float-ease: var(--ease-out);
+    /* De dónde llega y a dónde se va. */
+    --float-away: scale(0.97);
+    --float-fade: 0;
+
+    transition-property: opacity, transform;
+    transition-duration: var(--float-in);
+    transition-timing-function: var(--float-ease);
+
+    @starting-style {
+      opacity: var(--float-fade);
+      transform: var(--float-away);
+    }
+
+    &[data-state="closed"] {
+      opacity: var(--float-fade);
+      transform: var(--float-away);
+      transition-duration: var(--float-out);
+      animation: float-exit var(--float-out);
+    }
+
+    /* Sin desplazamientos: sólo aparece y desaparece. */
+    @media (prefers-reduced-motion: reduce) {
+      --float-in: 150ms !important;
+      --float-out: 100ms !important;
+      --float-away: none !important;
+      --float-fade: 0 !important;
+      transition-property: opacity;
+    }
+  }
+
+  /*
+   * Con el teclado nada se anima: quien lo usa repite la acción todo el día. Y
+   * cuando una capa le cede el lugar a otra, la primera no se despide y el velo
+   * sigue donde estaba.
+   *
+   * La animación de salida dura cero en vez de quitarse: Radix espera su final
+   * por nombre. Con `none`, una tecla a media salida la dejaría sin desmontar,
+   * invisible y con la página bloqueada.
+   */
+  :root[data-input="keyboard"] .float,
+  :root[data-input="relay"]
+    .float:is([data-state="closed"], [data-slot$="-overlay"]) {
+    transition: none;
+    animation-duration: 0s;
+  }
+
+  /* Barras y marcas que se deslizan al cambiar su valor. Mientras se escribe
+     siguen a cada tecla. */
+  .glide {
+    transition:
+      transform 250ms var(--ease-in-out),
+      translate 250ms var(--ease-in-out),
+      clip-path 250ms var(--ease-in-out),
+      opacity 150ms var(--ease-out);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: opacity 150ms var(--ease-out);
+    }
+  }
+  :root:is([data-input="keyboard"], [data-input="typing"]) .glide {
+    transition: none;
+  }
+
+  @keyframes float-exit {
+    to {
+      visibility: visible;
+    }
+  }
+}
+
 @layer utilities {
-  /* Respeta la barra de gestos de iOS en la navegación inferior. */
+  /* La página llega hasta el borde de la pantalla: su contenido respeta la
+     cámara, las esquinas y la barra de gestos. */
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
-  .mb-safe {
-    margin-bottom: env(safe-area-inset-bottom, 0px);
+  .px-safe {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
   }
 
   /* Contorno neutro para fotos: negro puro en claro y blanco puro en oscuro.
@@ -230,65 +490,57 @@
   }
 
   /*
-   * Revelado de superficie con el tempo del sistema (400ms ease). Para
-   * secciones y paneles que entran, no para hover: ahí 400ms arrastra.
-   */
-  @media (prefers-reduced-motion: no-preference) {
-    .surface-enter {
-      opacity: 1;
-      translate: 0 0;
-      transition:
-        opacity var(--motion-base) var(--ease-brand),
-        translate var(--motion-base) var(--ease-brand);
-
-      @starting-style {
-        opacity: 0;
-        translate: 0 8px;
-      }
-    }
-  }
-
-  /*
    * Entrada de los mensajes del chat. `@starting-style` anima sólo el primer
    * pintado, así que los fragmentos que ya están en pantalla no re-animan
-   * cuando llega texto nuevo del stream.
+   * cuando llega texto nuevo del stream. Dentro de `data-quiet` nada entra: ya
+   * estaba ahí antes de abrir la pantalla.
    */
   @media (prefers-reduced-motion: no-preference) {
     .chat-enter {
       opacity: 1;
       translate: 0 0;
       transition:
-        opacity 220ms var(--ease-out-quint),
-        translate 220ms var(--ease-out-quint);
+        opacity 220ms var(--ease-out),
+        translate 220ms var(--ease-out);
 
       @starting-style {
         opacity: 0;
         translate: 0 6px;
       }
+
+      [data-quiet] & {
+        transition: none;
+      }
     }
   }
 
-  @keyframes chat-thinking-dot {
-    0%,
-    70%,
-    100% {
-      opacity: 0.2;
-      translate: 0 0;
+  /* Cambio de contenido en el mismo sitio: sólo opacidad, sin desplazarse. */
+  .fade-enter {
+    opacity: 1;
+    transition: opacity 150ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
     }
-    35% {
-      opacity: 1;
-      translate: 0 -2px;
+
+    [data-quiet] & {
+      transition: none;
     }
   }
 
-  .chat-thinking-dot {
-    animation: chat-thinking-dot 1.3s var(--ease-in-out-quint) infinite;
+  /* Texto de algo que está en curso. */
+  .text-pulse {
+    color: var(--muted-foreground);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .text-pulse {
+      animation: text-pulse 700ms var(--ease-in-out) infinite alternate;
+    }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .chat-thinking-dot {
-      animation: none;
-      opacity: 0.55;
+  @keyframes text-pulse {
+    to {
+      opacity: 0.5;
     }
   }
 }

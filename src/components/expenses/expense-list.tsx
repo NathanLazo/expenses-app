@@ -1,170 +1,171 @@
 "use client";
 
-import Image from "next/image";
-import { useState } from "react";
-import { MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { Copy, Pencil, Repeat2, Trash2 } from "lucide-react";
+import Link from "next/link";
 
 import { CategoryIcon } from "~/components/common/category-icon";
+import {
+  GroupHeader,
+  ROW_CLASS,
+  RowAuthor,
+  RowMenu,
+  RowReceipt,
+  RowTitle,
+} from "~/components/common/list-row";
 import { useExpenseDialog } from "~/components/expenses/expense-dialog-provider";
-import { ReceiptViewer } from "~/components/expenses/receipt-viewer";
-import { Button } from "~/components/ui/button";
+import { usePeriod } from "~/components/providers/period-provider";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
+  DropdownMenuSeparator,
 } from "~/components/ui/dropdown-menu";
-import { Skeleton } from "~/components/ui/skeleton";
-import { useAppSettings } from "~/hooks/use-app-settings";
-import type { ExpenseWithCategory } from "~/lib/api-types";
 import {
-  formatExpenseDate,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "~/components/ui/tooltip";
+import { useWorkspace } from "~/components/workspace/workspace-provider";
+import { useAppSettings } from "~/hooks/use-app-settings";
+import { createHref } from "~/hooks/use-create-param";
+import type { ExpenseWithCategory } from "~/lib/api-types";
+import { civilToday } from "~/lib/civil-date";
+import {
+  formatDayLabel,
   formatExpenseTitle,
   hasExpenseDescription,
 } from "~/lib/format";
+import { groupByDay } from "~/lib/group-by-day";
+import { cn } from "~/lib/utils";
 
-/** Agrupa los gastos por día conservando el orden descendente del servidor. */
-function groupByDay(expenses: ExpenseWithCategory[]) {
-  const groups = new Map<string, ExpenseWithCategory[]>();
+type ExpenseRowProps = {
+  expense: ExpenseWithCategory;
+  /** Escribe el día en la fila, para listas que no van agrupadas por día. */
+  showDate?: boolean;
+};
 
-  for (const expense of expenses) {
-    const key = new Date(expense.date).toDateString();
-    const bucket = groups.get(key);
-    if (bucket) bucket.push(expense);
-    else groups.set(key, [expense]);
-  }
+export function ExpenseRow({ expense, showDate }: ExpenseRowProps) {
+  const { formatAmount, timeZone } = useAppSettings();
+  const { today } = usePeriod();
+  const { canWrite } = useWorkspace();
+  const { openCreate, openEdit, requestDelete } = useExpenseDialog();
 
-  return [...groups.entries()];
-}
-
-export function ExpenseListSkeleton({ rows = 5 }: { rows?: number }) {
-  return (
-    <div className="space-y-3">
-      {Array.from({ length: rows }).map((_, index) => (
-        <div
-          key={index}
-          className="flex items-center gap-3 rounded-lg border p-3"
-        >
-          <Skeleton className="size-10 rounded-full" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-4 w-2/5" />
-            <Skeleton className="h-3 w-1/4" />
-          </div>
-          <Skeleton className="h-5 w-20" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-export function ExpenseRow({ expense }: { expense: ExpenseWithCategory }) {
-  const { formatAmount } = useAppSettings();
-  const { openEdit, requestDelete } = useExpenseDialog();
-  const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const title = formatExpenseTitle(expense);
+  const day = civilToday(timeZone, expense.date);
+  const details = [
+    hasExpenseDescription(expense) ? expense.category.name : null,
+    showDate ? formatDayLabel(day, today, { isShort: true }) : null,
+  ].filter(Boolean);
 
   return (
-    <li className="hover:bg-accent/50 flex items-center gap-3 rounded-lg border p-3 transition-colors">
+    <li className={cn(ROW_CLASS, "flex")}>
       <CategoryIcon
         icon={expense.category.icon}
         color={expense.category.color}
+        size="sm"
       />
 
       <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">{title}</p>
-        {hasExpenseDescription(expense) ? (
-          <p className="text-muted-foreground truncate text-sm">
-            {expense.category.name}
+        <RowTitle onOpen={canWrite ? () => openEdit(expense) : undefined}>
+          {title}
+        </RowTitle>
+        {details.length > 0 ? (
+          <p className="text-muted-foreground truncate text-xs">
+            {details.join(", ")}
           </p>
         ) : null}
       </div>
 
-      {expense.image ? (
-        <button
-          type="button"
-          onClick={() => setIsReceiptOpen(true)}
-          aria-label={`Ver ticket de ${title}`}
-          className="focus-visible:ring-ring relative size-9 shrink-0 overflow-hidden rounded-md border transition-opacity hover:opacity-80 focus-visible:ring-[3px] focus-visible:outline-none"
-        >
-          <Image
-            src={expense.image}
-            alt=""
-            fill
-            sizes="36px"
-            className="object-cover"
-          />
-        </button>
+      {expense.chargeOn ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="text-muted-foreground relative shrink-0">
+              <Repeat2 className="size-4" />
+              <span className="sr-only">Gasto recurrente</span>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>Gasto recurrente</TooltipContent>
+        </Tooltip>
       ) : null}
 
-      <span className="shrink-0 font-semibold tabular-nums">
+      {expense.image ? (
+        <RowReceipt
+          url={expense.image}
+          label={`Ver ticket de ${title}`}
+          title={title}
+        />
+      ) : null}
+      <RowAuthor person={expense.createdBy} />
+
+      <span className="text-ui min-w-20 shrink-0 text-right font-medium tabular-nums">
         {formatAmount(expense.amount)}
       </span>
 
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="shrink-0"
-            aria-label={`Acciones para ${title}`}
-          >
-            <MoreVertical className="size-4" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => openEdit(expense)}>
-            <Pencil className="mr-2 size-4" />
+      {canWrite ? (
+        <RowMenu title={title}>
+          <DropdownMenuItem onSelect={() => openEdit(expense)}>
+            <Pencil />
             Editar
           </DropdownMenuItem>
           <DropdownMenuItem
-            variant="destructive"
-            onClick={() => requestDelete(expense)}
+            onSelect={() =>
+              openCreate({
+                amount: expense.amount,
+                description: expense.description,
+                categoryId: expense.categoryId,
+              })
+            }
           >
-            <Trash2 className="mr-2 size-4" />
+            <Copy />
+            Repetir hoy
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            {expense.chargeOn ? (
+              <Link href="/subscriptions">
+                <Repeat2 />
+                Ver suscripción
+              </Link>
+            ) : (
+              <Link
+                href={createHref("/subscriptions", {
+                  nombre: title,
+                  monto: String(expense.amount),
+                  categoria: expense.categoryId,
+                  dia: day,
+                })}
+              >
+                <Repeat2 />
+                Volver recurrente
+              </Link>
+            )}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => requestDelete(expense)}
+          >
+            <Trash2 />
             Eliminar
           </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
-      <ReceiptViewer
-        url={isReceiptOpen ? expense.image : null}
-        onClose={() => setIsReceiptOpen(false)}
-        title={title}
-      />
+        </RowMenu>
+      ) : null}
     </li>
   );
 }
 
 export function ExpenseList({ expenses }: { expenses: ExpenseWithCategory[] }) {
-  const { formatAmount } = useAppSettings();
-  const groups = groupByDay(expenses);
+  const { formatAmount, timeZone } = useAppSettings();
+  const { today } = usePeriod();
 
-  return (
-    <div className="space-y-6">
-      {groups.map(([day, dayExpenses]) => {
-        const dayTotal = dayExpenses.reduce(
-          (sum, expense) => sum + expense.amount,
-          0,
-        );
-
-        return (
-          <section key={day} className="space-y-2">
-            <header className="flex items-baseline justify-between gap-2 px-1">
-              <h3 className="text-sm font-medium">
-                {formatExpenseDate(new Date(day))}
-              </h3>
-              <span className="text-muted-foreground text-xs tabular-nums">
-                {formatAmount(dayTotal)}
-              </span>
-            </header>
-            <ul className="space-y-2">
-              {dayExpenses.map((expense) => (
-                <ExpenseRow key={expense.id} expense={expense} />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
-    </div>
-  );
+  return groupByDay(expenses, timeZone).map(({ day, rows, total }) => (
+    <section key={day} aria-label={formatDayLabel(day, today)}>
+      <GroupHeader
+        label={formatDayLabel(day, today)}
+        total={formatAmount(total)}
+      />
+      <ul className="divide-y">
+        {rows.map((expense) => (
+          <ExpenseRow key={expense.id} expense={expense} />
+        ))}
+      </ul>
+    </section>
+  ));
 }

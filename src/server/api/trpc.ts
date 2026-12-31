@@ -6,30 +6,62 @@
  * TL;DR - This is where all the tRPC server stuff is created and plugged in. The pieces you will
  * need to use are documented accordingly near the end.
  */
-import { initTRPC } from "@trpc/server";
+import { initTRPC, TRPCError } from "@trpc/server";
 import superjson from "superjson";
 import { ZodError } from "zod";
 
+import { auth } from "~/server/auth";
 import { db } from "~/server/db";
+import { materializeDueCharges } from "~/server/recurring/charges";
+import {
+  canManage,
+  isStalePage,
+  resolveViewer,
+  STALE_PAGE_MESSAGE,
+  type Viewer,
+} from "~/server/workspace/viewer";
+
+/** Ejecuta `task` a lo más una vez, la pidan cuantos la pidan. */
+function once<T>(task: () => Promise<T>) {
+  let pending: Promise<T> | undefined;
+  return () => (pending ??= task());
+}
 
 /**
  * 1. CONTEXT
  *
- * This section defines the "contexts" that are available in the backend API.
- *
- * These allow you to access things when processing a request, like the database, the session, etc.
- *
- * This helper generates the "internals" for a tRPC context. The API handler and RSC clients each
- * wrap this and provides the required context.
- *
- * @see https://trpc.io/docs/server/context
+ * Se arma una vez por petición HTTP, y una petición puede traer varios
+ * procedimientos juntos. Por eso el espacio de trabajo y la puesta al día de
+ * las suscripciones se resuelven la primera vez que alguien los pide y se
+ * comparten con el resto del lote.
  */
 export const createTRPCContext = async (opts: { headers: Headers }) => {
+  const session = await auth();
+  const getViewer = once(async () =>
+    session?.user ? resolveViewer(db, session) : null,
+  );
+
   return {
     db,
+    session,
+    getViewer,
+    catchUpCharges: once(async () => {
+      const viewer = await getViewer();
+      if (!viewer) return;
+
+      try {
+        await materializeDueCharges(db, viewer);
+      } catch (error) {
+        // Un tropiezo aquí no debe tirar la lectura: la siguiente petición lo
+        // vuelve a intentar.
+        console.error("[recurring] no se pudieron registrar cobros", error);
+      }
+    }),
     ...opts,
   };
 };
+
+export type TRPCContext = Awaited<ReturnType<typeof createTRPCContext>>;
 
 /**
  * 2. INITIALIZATION
@@ -96,11 +128,79 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
   return result;
 });
 
-/**
- * Public (unauthenticated) procedure
- *
- * This is the base piece you use to build new queries and mutations on your tRPC API. It does not
- * guarantee that a user querying is authorized, but you can still access user session data if they
- * are logged in.
- */
+/** Sin sesión. Hoy no la usa ningún procedimiento con datos. */
 export const publicProcedure = t.procedure.use(timingMiddleware);
+
+/** Requiere sesión, pero no un espacio: crear el primero, ver invitaciones. */
+export const protectedProcedure = publicProcedure.use(({ ctx, next }) => {
+  if (!ctx.session?.user) throw new TRPCError({ code: "UNAUTHORIZED" });
+  return next({ ctx: { session: ctx.session } });
+});
+
+/**
+ * Base de todo lo que toca datos. `ctx.viewer` trae el espacio y el rol ya
+ * verificados contra la base; toda consulta filtra por `ctx.viewer.workspaceId`.
+ */
+export const workspaceProcedure = protectedProcedure.use(
+  async ({ ctx, next }) => {
+    const viewer = await ctx.getViewer();
+    if (!viewer) {
+      throw new TRPCError({
+        code: "PRECONDITION_FAILED",
+        message: "Crea un espacio de trabajo para empezar",
+      });
+    }
+    if (isStalePage(ctx.headers, viewer)) {
+      throw new TRPCError({ code: "CONFLICT", message: STALE_PAGE_MESSAGE });
+    }
+    return next({ ctx: { viewer } });
+  },
+);
+
+/** Lecturas de movimientos: antes registran los cobros que ya vencieron. */
+export const ledgerProcedure = workspaceProcedure.use(async ({ ctx, next }) => {
+  await ctx.catchUpCharges();
+  return next();
+});
+
+function assertCanWrite({ access }: Viewer) {
+  if (!access.canWrite) {
+    throw new TRPCError({
+      code: "PAYMENT_REQUIRED",
+      message: "Tu espacio está en modo lectura. Activa el plan para continuar",
+    });
+  }
+}
+
+/** Escrituras de movimientos. Con el plan vencido el espacio es de lectura. */
+export const writeProcedure = workspaceProcedure.use(({ ctx, next }) => {
+  assertCanWrite(ctx.viewer);
+  return next();
+});
+
+const requireRole = (allowed: (viewer: Viewer) => boolean, message: string) =>
+  workspaceProcedure.use(({ ctx, next }) => {
+    if (!allowed(ctx.viewer)) {
+      throw new TRPCError({ code: "FORBIDDEN", message });
+    }
+    return next();
+  });
+
+/** Ajustes del espacio y miembros. */
+export const adminProcedure = requireRole(
+  (viewer) => canManage(viewer.role),
+  "Sólo quien administra el espacio puede hacer esto",
+);
+
+/** Configurar e invitar. En modo lectura todavía se puede quitar gente, salir,
+ *  borrar el espacio y pagar, que no pasan por aquí. */
+export const adminWriteProcedure = adminProcedure.use(({ ctx, next }) => {
+  assertCanWrite(ctx.viewer);
+  return next();
+});
+
+/** Cobro, roles y borrado del espacio. */
+export const ownerProcedure = requireRole(
+  (viewer) => viewer.role === "OWNER",
+  "Sólo la cuenta dueña del espacio puede hacer esto",
+);

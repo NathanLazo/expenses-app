@@ -3,6 +3,7 @@ import {
   ChartColumnBig,
   LayoutDashboard,
   Receipt,
+  Repeat2,
   Settings,
   Sparkles,
   Tags,
@@ -13,73 +14,79 @@ export type NavItem = {
   title: string;
   href: string;
   icon: LucideIcon;
-  /** Se muestra como subtítulo del header de cada página. */
-  description: string;
-  /** Si es false, la ruta sólo se marca activa con coincidencia exacta. */
-  matchNested?: boolean;
+  /** Otras palabras con las que alguien la buscaría en la paleta. */
+  keywords: string[];
 };
 
-export const NAV_ITEMS: NavItem[] = [
-  {
-    title: "Inicio",
-    href: "/",
-    icon: LayoutDashboard,
-    description: "Resumen de tus ingresos y gastos del periodo",
-  },
-  {
-    title: "Chat",
-    href: "/chat",
-    icon: Sparkles,
-    description: "Sube un ticket y registra el gasto sin formularios",
-    matchNested: true,
-  },
-  {
-    title: "Gastos",
-    href: "/expenses",
-    icon: Receipt,
-    description: "Registra y administra tus transacciones",
-    matchNested: true,
-  },
-  {
-    title: "Ingresos",
-    href: "/income",
-    icon: Banknote,
-    description: "Registra lo que cobras, con IVA e ISR cuando aplique",
-    matchNested: true,
-  },
-  {
-    title: "Categorías",
-    href: "/categories",
-    icon: Tags,
-    description: "Organiza tus gastos y define presupuestos",
-    matchNested: true,
-  },
-  {
-    title: "Reportes",
-    href: "/reports",
-    icon: ChartColumnBig,
-    description: "Análisis detallado de tus gastos",
-    matchNested: true,
-  },
-  {
-    title: "Configuración",
-    href: "/settings",
-    icon: Settings,
-    description: "Ajusta el ciclo, la moneda y la apariencia",
-    matchNested: true,
-  },
+const HOME: NavItem = {
+  title: "Inicio",
+  href: "/",
+  icon: LayoutDashboard,
+  keywords: ["resumen", "dashboard", "panel"],
+};
+const CHAT: NavItem = {
+  title: "Chat",
+  href: "/chat",
+  icon: Sparkles,
+  keywords: ["asistente", "ticket", "foto", "ia"],
+};
+const EXPENSES: NavItem = {
+  title: "Gastos",
+  href: "/expenses",
+  icon: Receipt,
+  keywords: ["movimientos", "compras", "transacciones"],
+};
+const SUBSCRIPTIONS: NavItem = {
+  title: "Suscripciones",
+  href: "/subscriptions",
+  icon: Repeat2,
+  keywords: ["recurrentes", "calendario", "recordatorios", "cobros"],
+};
+const INCOME: NavItem = {
+  title: "Ingresos",
+  href: "/income",
+  icon: Banknote,
+  keywords: ["cobros", "clientes", "facturas", "nómina"],
+};
+const CATEGORIES: NavItem = {
+  title: "Categorías",
+  href: "/categories",
+  icon: Tags,
+  keywords: ["presupuestos", "límites"],
+};
+const REPORTS: NavItem = {
+  title: "Reportes",
+  href: "/reports",
+  icon: ChartColumnBig,
+  keywords: ["gráficas", "análisis", "tendencia", "iva"],
+};
+const SETTINGS: NavItem = {
+  title: "Configuración",
+  href: "/settings",
+  icon: Settings,
+  keywords: ["ajustes", "moneda", "corte", "presupuesto", "tema"],
+};
+
+/** Grupos del menú lateral. */
+export const NAV_GROUPS: NavItem[][] = [
+  [HOME, CHAT],
+  [EXPENSES, SUBSCRIPTIONS, INCOME],
+  [CATEGORIES, REPORTS, SETTINGS],
 ];
 
-/** Rutas de la barra inferior móvil; configuración vive sólo en el sidebar. */
-export const MOBILE_NAV_ITEMS = NAV_ITEMS.filter(
-  (item) => item.href !== "/settings",
-);
+/** Barra inferior: a cada lado del botón central. */
+export const TAB_ITEMS = { start: [HOME, EXPENSES], end: [CHAT] } as const;
 
-export function isActiveRoute(item: NavItem, pathname: string) {
-  if (!item.matchNested) return pathname === item.href;
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
-}
+/** Lo que no cabe en la barra inferior y vive en "Más". */
+export const MORE_ITEMS = [
+  SUBSCRIPTIONS,
+  INCOME,
+  CATEGORIES,
+  REPORTS,
+  SETTINGS,
+];
 
-export function getNavItem(pathname: string) {
-  return NAV_ITEMS.find((item) => isActiveRoute(item, pathname));
+export function isActiveRoute(href: string, pathname: string) {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
 }

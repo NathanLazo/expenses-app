@@ -1,90 +1,96 @@
 "use client";
 
+import { Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Wallet } from "lucide-react";
 
+import { Kbd, useModKey } from "~/components/common/kbd";
+import { AccountMenu } from "~/components/layout/account-menu";
+import { useCommandMenu } from "~/components/layout/command-menu";
+import { PlanNotice } from "~/components/layout/plan-notice";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from "~/components/ui/sidebar";
-import { useAppSettings } from "~/hooks/use-app-settings";
-import { isActiveRoute, NAV_ITEMS } from "~/lib/navigation";
-import { siteConfig } from "~/lib/seo";
+import { WorkspaceMenu } from "~/components/workspace/workspace-menu";
+import { isActiveRoute, NAV_GROUPS } from "~/lib/navigation";
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { currency, monthlyBudget, formatAmount } = useAppSettings();
-  const { isMobile, setOpenMobile } = useSidebar();
-
-  const closeOnMobile = () => isMobile && setOpenMobile(false);
+  const { openMenu } = useCommandMenu();
+  const mod = useModKey();
 
   return (
-    <Sidebar collapsible="offcanvas">
-      <SidebarHeader className="gap-3 p-4">
-        <Link
-          href="/"
-          onClick={closeOnMobile}
-          className="flex items-center gap-2.5"
-        >
-          <span className="bg-primary text-primary-foreground flex size-9 items-center justify-center rounded-lg">
-            <Wallet className="size-5" />
-          </span>
-          <span className="flex flex-col leading-tight">
-            <span className="font-semibold">{siteConfig.name}</span>
-            <span className="text-muted-foreground text-xs">
-              Control de gastos
-            </span>
-          </span>
-        </Link>
+    <Sidebar
+      variant="inset"
+      collapsible="icon"
+      className="left-[env(safe-area-inset-left,0px)] z-30"
+    >
+      <SidebarHeader className="px-0 pt-0">
+        <WorkspaceMenu />
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={openMenu}
+              tooltip="Buscar"
+              className="text-ui text-muted-foreground"
+            >
+              <Search />
+              <span>Buscar</span>
+              <span
+                aria-hidden
+                className="ml-auto flex gap-0.5 group-data-[collapsible=icon]:hidden"
+              >
+                <Kbd>{mod}</Kbd>
+                <Kbd>K</Kbd>
+              </span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarHeader>
 
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel>Navegación</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {NAV_ITEMS.map((item) => (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={isActiveRoute(item, pathname)}
-                    tooltip={item.title}
-                  >
-                    <Link href={item.href} onClick={closeOnMobile}>
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+      <SidebarContent className="gap-4">
+        <nav aria-label="Secciones" className="flex flex-col gap-4">
+          {NAV_GROUPS.map((items) => (
+            <SidebarGroup key={items[0]?.href} className="p-0">
+              <SidebarMenu className="gap-px">
+                {items.map((item) => {
+                  const isActive = isActiveRoute(item.href, pathname);
+                  return (
+                    <SidebarMenuItem key={item.href}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={isActive}
+                        tooltip={item.title}
+                        className="text-ui data-[active=false]:text-muted-foreground"
+                      >
+                        <Link
+                          href={item.href}
+                          prefetch
+                          aria-current={isActive ? "page" : undefined}
+                        >
+                          <item.icon />
+                          <span>{item.title}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroup>
+          ))}
+        </nav>
       </SidebarContent>
 
-      <SidebarFooter className="p-4">
-        <div className="bg-sidebar-accent text-sidebar-accent-foreground rounded-xl p-4 text-xs">
-          <p className="font-medium">
-            {monthlyBudget
-              ? `Presupuesto: ${formatAmount(monthlyBudget)}`
-              : "Sin presupuesto mensual"}
-          </p>
-          <p className="opacity-70">
-            {monthlyBudget
-              ? `Moneda ${currency}`
-              : "Defínelo en Configuración para ver tu avance"}
-          </p>
-        </div>
+      <SidebarFooter className="px-0 pb-0">
+        <PlanNotice />
+        <AccountMenu />
       </SidebarFooter>
     </Sidebar>
   );

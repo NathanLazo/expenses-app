@@ -38,12 +38,15 @@ export function ReceiptViewer({
               alt="Foto del ticket"
               className="w-full rounded-lg border object-contain"
             />
-            <Button asChild variant="outline" className="w-full">
-              <a href={url} target="_blank" rel="noreferrer">
-                <ExternalLink className="mr-2 size-4" />
-                Abrir original
-              </a>
-            </Button>
+            {/* El navegador no abre una foto incrustada en otra pestaña. */}
+            {url.startsWith("data:") ? null : (
+              <Button asChild variant="outline" className="w-full">
+                <a href={url} target="_blank" rel="noreferrer">
+                  <ExternalLink />
+                  Abrir original
+                </a>
+              </Button>
+            )}
           </>
         ) : null}
       </DialogContent>

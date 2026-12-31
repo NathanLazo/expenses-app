@@ -7,7 +7,9 @@ import { type inferRouterInputs, type inferRouterOutputs } from "@trpc/server";
 import { useState } from "react";
 import SuperJSON from "superjson";
 
+import { shownWorkspaceHeaders } from "~/lib/shown-workspace";
 import { type AppRouter } from "~/server/api/root";
+import { gateLink } from "./gate-link";
 import { createQueryClient } from "./query-client";
 
 let clientQueryClientSingleton: QueryClient | undefined = undefined;
@@ -44,6 +46,7 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
   const [trpcClient] = useState(() =>
     api.createClient({
       links: [
+        gateLink,
         loggerLink({
           enabled: (op) =>
             process.env.NODE_ENV === "development" ||
@@ -52,11 +55,10 @@ export function TRPCReactProvider(props: { children: React.ReactNode }) {
         httpBatchStreamLink({
           transformer: SuperJSON,
           url: getBaseUrl() + "/api/trpc",
-          headers: () => {
-            const headers = new Headers();
-            headers.set("x-trpc-source", "nextjs-react");
-            return headers;
-          },
+          headers: () => ({
+            "x-trpc-source": "nextjs-react",
+            ...shownWorkspaceHeaders(),
+          }),
         }),
       ],
     }),

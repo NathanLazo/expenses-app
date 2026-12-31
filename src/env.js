@@ -31,6 +31,40 @@ export const env = createEnv({
      * arranca y sólo falla la ruta del chat.
      */
     AI_GATEWAY_API_KEY: z.string().min(1).optional(),
+
+    /**
+     * Firma las cookies de sesión y deriva la llave que cifra los tokens de
+     * Google Calendar. Se genera con `npx auth secret`. Cambiarlo cierra todas
+     * las sesiones y obliga a volver a conectar los calendarios.
+     */
+    AUTH_SECRET:
+      process.env.NODE_ENV === "production"
+        ? z.string().min(32)
+        : z.string().min(1).optional(),
+    /** Origen público, por ejemplo https://app.midominio.com. En Vercel se deduce. */
+    AUTH_URL: z.string().url().optional(),
+    /** Cliente OAuth de Google: sirve para iniciar sesión y para Calendar. */
+    AUTH_GOOGLE_ID: z.string().min(1).optional(),
+    AUTH_GOOGLE_SECRET: z.string().min(1).optional(),
+    /** Enlaces de acceso e invitaciones por correo. */
+    RESEND_API_KEY: z.string().min(1).optional(),
+    /** Remitente verificado en Resend, por ejemplo "Zen <hola@midominio.com>". */
+    EMAIL_FROM: z.string().min(3).optional(),
+    /**
+     * Correos separados por coma cuyos espacios nunca pagan. Es la cuenta de
+     * quien opera la plataforma, y también quien adopta los datos anteriores a
+     * los espacios de trabajo.
+     */
+    PLATFORM_OWNER_EMAILS: z.string().optional(),
+
+    /**
+     * Cobro del SaaS. Sin las cuatro variables el cobro queda apagado y ningún
+     * espacio se bloquea: bloquear sin forma de pagar no tendría salida.
+     */
+    STRIPE_SECRET_KEY: z.string().startsWith("sk_").optional(),
+    STRIPE_WEBHOOK_SECRET: z.string().startsWith("whsec_").optional(),
+    STRIPE_PRICE_MONTHLY: z.string().startsWith("price_").optional(),
+    STRIPE_PRICE_YEARLY: z.string().startsWith("price_").optional(),
   },
 
   /**
@@ -51,6 +85,17 @@ export const env = createEnv({
     NODE_ENV: process.env.NODE_ENV,
     BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
     AI_GATEWAY_API_KEY: process.env.AI_GATEWAY_API_KEY,
+    AUTH_SECRET: process.env.AUTH_SECRET,
+    AUTH_URL: process.env.AUTH_URL,
+    AUTH_GOOGLE_ID: process.env.AUTH_GOOGLE_ID,
+    AUTH_GOOGLE_SECRET: process.env.AUTH_GOOGLE_SECRET,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    PLATFORM_OWNER_EMAILS: process.env.PLATFORM_OWNER_EMAILS,
+    STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
+    STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
+    STRIPE_PRICE_MONTHLY: process.env.STRIPE_PRICE_MONTHLY,
+    STRIPE_PRICE_YEARLY: process.env.STRIPE_PRICE_YEARLY,
     // NEXT_PUBLIC_CLIENTVAR: process.env.NEXT_PUBLIC_CLIENTVAR,
   },
   /**

@@ -1,248 +1,351 @@
 "use client";
 
-import { ArrowUp, Camera, ImageUp, Loader2, Square, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import type { FileUIPart } from "ai";
+import {
+  ArrowUp,
+  Camera,
+  ImagePlus,
+  Square,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
-import type { ChatComposerActions } from "~/components/chat/expense-chat";
-import type { ChatAttachment } from "~/components/chat/use-receipt-attachments";
+import {
+  type ChatAttachment,
+  useReceiptAttachments,
+} from "~/components/chat/use-receipt-attachments";
+import { PAGE_SEARCH_PROPS } from "~/components/layout/use-shortcuts";
 import { Button } from "~/components/ui/button";
+import { ACCEPTED_RECEIPT_TYPES } from "~/lib/receipt-image";
 import { cn } from "~/lib/utils";
 
-const MAX_TEXTAREA_HEIGHT = 160;
+export type ChatDraft = { text: string; files: FileUIPart[] };
 
-type ChatComposerProps = {
-  value: string;
-  onValueChange: (value: string) => void;
-  onSubmit: () => void;
-  onStop: () => void;
-  onAddFiles: (files: File[]) => void;
-  onRemoveAttachment: (id: string) => void;
-  attachments: ChatAttachment[];
-  isStreaming: boolean;
-  isUploading: boolean;
-  /** Deja que el estado vacío dispare la cámara sin duplicar los inputs. */
-  actionsRef?: React.RefObject<ChatComposerActions | null>;
+export type ComposerHandle = {
+  focus: () => void;
+  /** Deja un texto listo para completarlo o mandarlo. */
+  fill: (text: string) => void;
+  addPhotos: (files: File[]) => void;
+  /** La cámara si el equipo tiene; si no, el selector de archivos. */
+  pickPhoto: () => void;
 };
 
+type ChatComposerProps = {
+  ref: React.Ref<ComposerHandle>;
+  placeholder: string;
+  isBusy: boolean;
+  isDisabled: boolean;
+  isDropping: boolean;
+  onSend: (draft: ChatDraft) => void;
+  onStop: () => void;
+  /** Enter sin nada escrito. */
+  onEmptyEnter: () => void;
+  onEmptyChange: (isEmpty: boolean) => void;
+};
+
+const MAX_LENGTH = 4_000;
+
+/** Enviar y detener ocupan el mismo botón. */
+const SWAP_CLASS =
+  "transition-[opacity,scale] duration-150 starting:scale-90 starting:opacity-0 motion-reduce:starting:scale-100";
+
+const never = () => () => undefined;
+// `capture` sólo existe donde el sistema puede abrir la cámara: es más fiable
+// que adivinar por el ancho de la ventana.
+const canCapture = () => "capture" in document.createElement("input");
+
+/** Lo que se quedó sin mandar al cambiar de pantalla. */
+let unsent = "";
+
 export function ChatComposer({
-  value,
-  onValueChange,
-  onSubmit,
+  ref,
+  placeholder,
+  isBusy,
+  isDisabled,
+  isDropping,
+  onSend,
   onStop,
-  onAddFiles,
-  onRemoveAttachment,
-  attachments,
-  isStreaming,
-  isUploading,
-  actionsRef,
+  onEmptyEnter,
+  onEmptyChange,
 }: ChatComposerProps) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const cameraInputRef = useRef<HTMLInputElement>(null);
-  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const [text, setText] = useState(() => unsent);
+  const { attachments, isUploading, add, remove, take } =
+    useReceiptAttachments();
+  const hasCamera = useSyncExternalStore(never, canCapture, () => false);
 
-  const [hasCamera, setHasCamera] = useState(false);
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const galleryRef = useRef<HTMLInputElement>(null);
+
+  const isEmpty = !text.trim() && attachments.length === 0;
+  const hasContent =
+    Boolean(text.trim()) || attachments.some(({ url }) => url !== null);
+  const canSend = hasContent && !isUploading && !isBusy && !isDisabled;
 
   useEffect(() => {
-    // `capture` sólo existe donde el sistema puede abrir la cámara; es más
-    // fiable que adivinar por el ancho de la ventana.
-    setHasCamera("capture" in document.createElement("input"));
-  }, []);
+    unsent = text;
+  }, [text]);
+  useEffect(() => onEmptyChange(isEmpty), [isEmpty, onEmptyChange]);
 
-  useEffect(() => {
-    if (!actionsRef) return;
-    actionsRef.current = {
-      openCamera: () =>
-        (cameraInputRef.current ?? galleryInputRef.current)?.click(),
-      openGallery: () => galleryInputRef.current?.click(),
-    };
-  }, [actionsRef]);
+  // El campo crece con el texto; donde el navegador no sabe hacerlo, a mano.
+  useLayoutEffect(() => {
+    const field = fieldRef.current;
+    if (!field || CSS.supports("field-sizing", "content")) return;
+    field.style.height = "auto";
+    field.style.height = `${field.scrollHeight}px`;
+  }, [text]);
 
-  // Autoajuste de altura: crece con el texto hasta un tope y luego hace scroll.
-  useEffect(() => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
+  useImperativeHandle(ref, () => ({
+    focus: () => fieldRef.current?.focus({ preventScroll: true }),
+    fill: (value) => {
+      setText(value);
+      fieldRef.current?.focus({ preventScroll: true });
+    },
+    addPhotos: add,
+    pickPhoto: () =>
+      (hasCamera ? cameraRef.current : galleryRef.current)?.click(),
+  }));
 
-    textarea.style.height = "auto";
-    textarea.style.height = `${Math.min(textarea.scrollHeight, MAX_TEXTAREA_HEIGHT)}px`;
-  }, [value]);
-
-  const canSend =
-    !isStreaming &&
-    !isUploading &&
-    (value.trim().length > 0 || attachments.some((item) => item.url));
-
-  const handleSubmit = () => {
+  const submit = () => {
     if (!canSend) return;
-    onSubmit();
-    // Devuelve el foco al campo para poder encadenar mensajes sin tocar nada.
-    textareaRef.current?.focus();
+    onSend({ text: text.trim(), files: take() });
+    setText("");
+    // Con el teclado abierto la respuesta no se vería.
+    if (matchMedia("(pointer: coarse)").matches) fieldRef.current?.blur();
   };
 
-  const handleFiles = (fileList: FileList | null) => {
-    if (!fileList?.length) return;
-    onAddFiles([...fileList]);
+  const onPick = (event: React.ChangeEvent<HTMLInputElement>) => {
+    add([...(event.target.files ?? [])]);
+    // Elegir dos veces la misma foto tiene que volver a avisar.
+    event.target.value = "";
   };
 
   return (
-    <div className="bg-background pb-safe pt-2">
-      <div
-        className={cn(
-          "bg-card rounded-xl border transition-[border-color,box-shadow] duration-150",
-          "focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-[3px]",
-        )}
-      >
-        {attachments.length > 0 ? (
-          <ul className="flex flex-wrap gap-2 p-2 pb-0">
-            {attachments.map((attachment) => (
-              <li key={attachment.id} className="chat-enter relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={attachment.previewUrl}
-                  alt="Ticket adjunto"
-                  className={cn(
-                    "image-outline size-16 rounded-lg object-cover transition-opacity duration-150",
-                    attachment.status !== "ready" && "opacity-50",
-                  )}
-                />
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+      className={cn(
+        "bg-card border-input focus-within:border-ring focus-within:ring-ring/50 relative rounded-xl border transition-[border-color,box-shadow] duration-150 focus-within:ring-[3px]",
+        isDisabled && "bg-muted",
+      )}
+    >
+      {attachments.length > 0 ? (
+        <ul
+          aria-label="Fotos por enviar"
+          className="flex flex-wrap gap-3 p-3 pb-0"
+        >
+          {attachments.map((attachment) => (
+            <Thumbnail
+              key={attachment.id}
+              attachment={attachment}
+              onRemove={() => {
+                remove(attachment.id);
+                fieldRef.current?.focus({ preventScroll: true });
+              }}
+            />
+          ))}
+        </ul>
+      ) : null}
 
-                {attachment.status === "uploading" ? (
-                  <span className="absolute inset-0 flex items-center justify-center">
-                    <Loader2 className="size-4 animate-spin text-white drop-shadow" />
-                    <span className="sr-only">
-                      Subiendo foto, {Math.round(attachment.progress)}%
-                    </span>
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onRemoveAttachment(attachment.id)}
-                    aria-label="Quitar foto adjunta"
-                    className="bg-background focus-visible:ring-ring hover:bg-accent absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full border shadow-sm transition-[background-color,scale] duration-150 focus-visible:ring-[3px] focus-visible:outline-none active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                )}
-
-                {attachment.status === "error" ? (
-                  <span className="bg-destructive absolute inset-x-0 bottom-0 rounded-b-lg py-0.5 text-center text-[10px] font-medium text-white">
-                    Falló
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+      <div className="flex items-end">
+        <input
+          ref={galleryRef}
+          type="file"
+          accept={ACCEPTED_RECEIPT_TYPES.join(",")}
+          multiple
+          hidden
+          onChange={onPick}
+        />
+        {hasCamera ? (
+          <>
+            <input
+              ref={cameraRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              hidden
+              onChange={onPick}
+            />
+            <ComposerButton
+              label="Tomar foto"
+              isDisabled={isDisabled}
+              onPress={() => cameraRef.current?.click()}
+              className="mr-0"
+            >
+              <Camera />
+            </ComposerButton>
+          </>
         ) : null}
+        <ComposerButton
+          label={hasCamera ? "Elegir foto" : "Adjuntar foto"}
+          isDisabled={isDisabled}
+          onPress={() => galleryRef.current?.click()}
+          className={cn("mr-0", hasCamera && "ml-1")}
+        >
+          <ImagePlus />
+        </ComposerButton>
 
         <label htmlFor="chat-input" className="sr-only">
           Mensaje para el asistente
         </label>
         <textarea
           id="chat-input"
-          ref={textareaRef}
-          value={value}
-          onChange={(event) => onValueChange(event.target.value)}
+          ref={fieldRef}
+          {...PAGE_SEARCH_PROPS}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onPaste={(event) => {
+            const files = [...event.clipboardData.files];
+            if (files.length === 0) return;
+            event.preventDefault();
+            add(files);
+          }}
           onKeyDown={(event) => {
-            // Enter envía; Shift+Enter salta de línea. `isComposing` protege a
-            // los teclados con acentos y a los IME.
+            // `isComposing` protege a los teclados con acentos y a los IME.
             if (
-              event.key === "Enter" &&
-              !event.shiftKey &&
-              !event.nativeEvent.isComposing
+              event.key !== "Enter" ||
+              event.shiftKey ||
+              event.nativeEvent.isComposing
             ) {
-              event.preventDefault();
-              handleSubmit();
+              return;
             }
+            event.preventDefault();
+            if (event.repeat) return;
+            if (isEmpty) onEmptyEnter();
+            else submit();
           }}
           rows={1}
+          maxLength={MAX_LENGTH}
           enterKeyHint="send"
-          placeholder="Sube la foto de un ticket o escribe «gasté 250 en el súper»"
-          className="placeholder:text-muted-foreground block max-h-40 w-full resize-none bg-transparent px-3.5 py-3 text-base leading-6 outline-none"
+          disabled={isDisabled}
+          placeholder={placeholder}
+          className="placeholder:text-muted-foreground md:text-title field-sizing-content max-h-40 min-w-0 flex-1 resize-none bg-transparent px-2 py-3 text-base leading-6 outline-none disabled:cursor-not-allowed md:leading-6 pointer-coarse:text-base"
         />
 
-        <div className="flex items-center gap-1 p-2 pt-0">
-          <input
-            ref={cameraInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={(event) => {
-              handleFiles(event.target.files);
-              event.target.value = "";
-            }}
-          />
-          <input
-            ref={galleryInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            className="hidden"
-            onChange={(event) => {
-              handleFiles(event.target.files);
-              event.target.value = "";
-            }}
-          />
-
-          {hasCamera ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-10"
-              aria-label="Tomar foto del ticket"
-              onClick={() => cameraInputRef.current?.click()}
-            >
-              <Camera className="size-5" />
-            </Button>
-          ) : null}
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-10"
-            aria-label="Adjuntar foto desde la galería"
-            onClick={() => galleryInputRef.current?.click()}
-          >
-            <ImageUp className="size-5" />
-          </Button>
-
-          <p className="text-muted-foreground ml-1 hidden flex-1 truncate text-xs sm:block">
-            {isUploading
-              ? "Subiendo la foto…"
-              : "Enter para enviar · Shift + Enter para saltar de línea"}
-          </p>
-          <span className="flex-1 sm:hidden" />
-
-          {isStreaming ? (
-            <Button
-              type="button"
-              size="icon"
-              variant="secondary"
-              className="size-10 rounded-full"
-              aria-label="Detener la respuesta"
-              onClick={onStop}
-            >
-              <Square className="size-4 fill-current" />
-            </Button>
+        <ComposerButton
+          label={
+            isBusy
+              ? "Detener la respuesta"
+              : isUploading
+                ? "Espera a que suba la foto"
+                : canSend
+                  ? "Enviar"
+                  : "Escribe un mensaje para enviarlo"
+          }
+          variant={isBusy ? "secondary" : "default"}
+          isDisabled={!isBusy && !canSend}
+          onPress={isBusy ? onStop : submit}
+        >
+          {isBusy ? (
+            <Square key="stop" className={cn(SWAP_CLASS, "fill-current")} />
           ) : (
-            <Button
-              type="button"
-              size="icon"
-              className="size-10 rounded-full"
-              aria-label="Enviar mensaje"
-              disabled={!canSend}
-              onClick={handleSubmit}
-            >
-              {isUploading ? (
-                <Loader2 className="size-5 animate-spin" />
-              ) : (
-                <ArrowUp className="size-5" />
-              )}
-            </Button>
+            <ArrowUp key="send" className={SWAP_CLASS} />
           )}
-        </div>
+        </ComposerButton>
       </div>
-    </div>
+
+      {isDropping ? (
+        <p className="bg-card text-ui fade-enter absolute inset-0 grid place-items-center rounded-xl font-medium">
+          Suelta la foto aquí
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+/** Botón de 32px con zona táctil de 48. No le quita el foco al texto. */
+function ComposerButton({
+  label,
+  isDisabled,
+  onPress,
+  variant = "ghost",
+  className,
+  children,
+}: {
+  label: string;
+  isDisabled: boolean;
+  onPress: () => void;
+  variant?: "ghost" | "default" | "secondary";
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Button
+      type="button"
+      size="icon"
+      variant={variant}
+      aria-label={label}
+      // `aria-disabled` y no `disabled`: así se puede llegar a él y saber por
+      // qué todavía no se puede.
+      aria-disabled={isDisabled}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => {
+        if (!isDisabled) onPress();
+      }}
+      className={cn(
+        "relative m-2 size-8 after:absolute after:-inset-2 aria-disabled:opacity-50 aria-disabled:active:scale-100",
+        variant === "ghost" && "text-muted-foreground after:-inset-x-0.5",
+        className,
+      )}
+    >
+      {children}
+    </Button>
+  );
+}
+
+function Thumbnail({
+  attachment: { previewUrl, status, progress },
+  onRemove,
+}: {
+  attachment: ChatAttachment;
+  onRemove: () => void;
+}) {
+  return (
+    <li className="chat-enter relative size-14">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={previewUrl}
+        alt="Foto por enviar"
+        className={cn(
+          "image-outline size-full rounded-md object-cover transition-opacity duration-150",
+          status !== "ready" && "opacity-50",
+        )}
+      />
+
+      {status === "uploading" ? (
+        <span className="bg-background absolute inset-x-1 bottom-1 h-1 overflow-hidden rounded-full">
+          <span
+            className="bg-foreground block size-full origin-left transition-transform duration-150 ease-out"
+            style={{ transform: `scaleX(${Math.max(progress, 5) / 100})` }}
+          />
+          <span className="sr-only">Subiendo</span>
+        </span>
+      ) : null}
+      {status === "error" ? (
+        <span className="text-destructive absolute inset-0 grid place-items-center">
+          <TriangleAlert aria-hidden className="size-5" />
+          <span className="sr-only">No se pudo preparar</span>
+        </span>
+      ) : null}
+
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label="Quitar foto"
+        className="bg-background hover:bg-accent focus-visible:ring-ring/50 absolute -top-2 -right-2 grid size-6 place-items-center rounded-full border transition-[background-color,scale] duration-150 outline-none after:absolute after:-inset-2 focus-visible:ring-[3px] active:scale-[0.96] motion-reduce:active:scale-100"
+      >
+        <X className="size-3.5" />
+      </button>
+    </li>
   );
 }

@@ -47,10 +47,37 @@ export const PAYMENT_METHODS = Object.keys(
 export const IVA_RATE = 0.16;
 export const ISR_RETENTION_RATE = 0.1;
 
+/** Periodos que muestra el historial de ingresos. */
+export const INCOME_PERIODS = 12;
+
+/** Cómo se llama en la dirección a los ingresos que no tienen cliente. */
+export const NO_CLIENT = "ninguno";
+
+type ClientLook = { name: string; icon: string; color: string };
+
+/** Cómo se dibuja quien pagó, también cuando no se registró. */
+export const clientLook = (
+  client: Partial<Record<keyof ClientLook, string | null>> | null | undefined,
+): ClientLook => ({
+  name: client?.name ?? "Sin cliente",
+  icon: client?.icon ?? "💵",
+  color: client?.color ?? "#8e8ea0",
+});
+
 /** Redondea a centavos para que la suma de la pantalla cuadre con el dato. */
 export function roundToCents(value: number) {
   return Math.round(value * 100) / 100;
 }
+
+/** Redondea a centavos una vez por suma, nunca por fila: redondear cada
+ *  movimiento introduce un sesgo que se acumula en la misma dirección. */
+export const roundTotals = (totals: IncomeTotals): IncomeTotals => ({
+  base: roundToCents(totals.base),
+  iva: roundToCents(totals.iva),
+  isr: roundToCents(totals.isr),
+  invoiced: roundToCents(totals.invoiced),
+  net: roundToCents(totals.net),
+});
 
 /**
  * IVA contenido en un total que ya lo incluye. Es el caso del gasto, donde se

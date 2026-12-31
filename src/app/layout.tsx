@@ -1,9 +1,8 @@
 import "~/styles/globals.css";
 
-import { type Metadata } from "next";
+import { type Metadata, type Viewport } from "next";
 import { Space_Grotesk } from "next/font/google";
 
-import { AppShell } from "~/components/layout/app-shell";
 import { Providers } from "~/components/providers";
 import { siteConfig, siteUrl } from "~/lib/seo";
 
@@ -18,7 +17,8 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    // "black-translucent" escribe la hora en blanco también sobre fondo claro.
+    statusBarStyle: "default",
     title: siteConfig.name,
     startupImage: ["/icons/launchericon-512x512.png"],
   },
@@ -50,6 +50,15 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // De borde a borde: el contenido se aparta con `env(safe-area-inset-*)`.
+  viewportFit: "cover",
+  // El teclado encoge la página en vez de taparla.
+  interactiveWidget: "resizes-content",
+};
+
 /*
  * Space Grotesk cubre 300-700 en un solo archivo variable, que es justo lo que
  * pide la escala del sistema (cuerpo 400, encabezado 600, display 700).
@@ -68,9 +77,7 @@ export default function RootLayout({
   return (
     <html lang="es" className={spaceGrotesk.variable} suppressHydrationWarning>
       <body className="min-h-svh antialiased">
-        <Providers>
-          <AppShell>{children}</AppShell>
-        </Providers>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
