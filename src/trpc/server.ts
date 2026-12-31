@@ -29,6 +29,19 @@ const helpers = createHydrationHelpers<AppRouter>(caller, getQueryClient);
 export const api = helpers.trpc;
 
 /**
+ * Los ajustes con los que una página adelanta sus consultas, o `null` si falta
+ * la sesión o el espacio. La página se dibuja a la vez que la puerta de la app,
+ * que es quien manda a otra pantalla: aquí no es un error.
+ */
+export async function readSettings() {
+  const { getViewer } = await createContext();
+  if (!(await getViewer())) return null;
+
+  const { result } = await api.useSettings.get();
+  return result;
+}
+
+/**
  * Entrega al navegador lo que se consultó en el servidor.
  *
  * Next pone lo que devuelve cada página junto a sus estilos, como hermanos. Si
