@@ -138,6 +138,28 @@ export const inPeriod = (month: number, cycleStartDay: number) =>
     ? `en ${(MONTH_NAMES[month] ?? "").toLowerCase()}`
     : "en el periodo";
 
+/** "de diciembre", "de diciembre de 2025" o, si el corte no es el día 1, "del 15
+ *  nov al 14 dic". Para completar "Balance …". */
+export function ofPeriod(
+  { month, year, startsOn, endsOn }: PeriodName,
+  cycleStartDay: number,
+  today: CivilDate,
+) {
+  if (normalizeCycleStartDay(cycleStartDay) !== 1) {
+    const day = (value: CivilDate) => formatDayTick(civilToLocal(value));
+    return `del ${day(startsOn)} al ${day(addCivilDays(endsOn, -1))}`;
+  }
+  const name = (MONTH_NAMES[month] ?? "").toLowerCase();
+  return today.startsWith(`${year}-`) ? `de ${name}` : `de ${name} de ${year}`;
+}
+
+type PeriodName = {
+  month: number;
+  year: number;
+  startsOn: CivilDate;
+  endsOn: CivilDate;
+};
+
 export function formatMonthLabel(month: number, year: number) {
   const name = MONTH_NAMES[month] ?? "";
   return year === new Date().getFullYear() ? name : `${name} ${year}`;

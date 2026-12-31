@@ -59,7 +59,7 @@ export default function SpendPaceChart({
     <AreaChart
       data={rows}
       status={isLoading ? "loading" : "ready"}
-      margin={{ top: 20, right: 20, bottom: 32, left: 48 }}
+      margin={{ top: 20, right: 8, bottom: 32, left: 48 }}
       className={cn("h-44 @2xl:h-64", className)}
       style={{ aspectRatio: "auto", touchAction: "pan-y" }}
       accessibility={{
@@ -123,7 +123,7 @@ export default function SpendPaceChart({
           {`Presupuesto ${formatAmount(budget)}`}
         </ReferenceLabel>
       ) : null}
-      <XAxis numTicks={5} labels={labels} hoverEffect="fade" />
+      <XAxis numTicks={5} labels={labels} hoverEffect="fade" alignEdges />
       <YAxis numTicks={4} formatValue={formatCompactAmount} />
       <ChartCursor
         dateLabels={labels}

@@ -6,11 +6,11 @@ import { useCallback, useMemo, useState } from "react";
 
 import { ChartLegend, type LegendItem } from "~/components/charts/chart-kit";
 import { Delta } from "~/components/common/delta";
+import { HeroPanel } from "~/components/common/hero-panel";
 import { InfoHint } from "~/components/common/info-hint";
 import { MoneyFigure } from "~/components/common/money";
 import { Stat } from "~/components/common/stat";
 import type { DashboardPeriod } from "~/components/dashboard/dashboard";
-import { Skeleton } from "~/components/ui/skeleton";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { createHref } from "~/hooks/use-create-param";
@@ -124,74 +124,56 @@ export function SpendPanel({
   ];
 
   return (
-    <section
-      aria-label="Gasto del periodo"
-      className="surface grid overflow-hidden @4xl:grid-cols-[minmax(0,1fr)_16rem]"
+    <HeroPanel
+      label="Gasto del periodo"
+      title={title}
+      hint={
+        <InfoHint
+          label="lo gastado"
+          source="Suma de los gastos registrados con fecha dentro del periodo."
+        >
+          Los cobros recurrentes cuentan desde el día en que se cargan. Mientras
+          tanto aparecen como pendientes.
+        </InfoHint>
+      }
+      value={overview ? shown : null}
+      note={
+        <Delta
+          current={shown}
+          previous={day?.previous ?? 0}
+          reference={
+            isCurrentPeriod || isScrubbing
+              ? `${previousName} a esta fecha`
+              : previousName
+          }
+          isLowerBetter
+        />
+      }
+      stats={
+        <>
+          <BudgetStat overview={overview} period={period} />
+          <IncomeStat overview={overview} />
+          <BalanceStat overview={overview} />
+        </>
+      }
     >
-      <div className="flex min-w-0 flex-col overflow-clip pt-4">
-        <div className="space-y-1 px-4">
-          <div className="text-muted-foreground text-ui flex items-center gap-0.5">
-            <h2>{title}</h2>
-            <InfoHint
-              label="lo gastado"
-              source="Suma de los gastos registrados con fecha dentro del periodo."
-            >
-              Los cobros recurrentes cuentan desde el día en que se cargan.
-              Mientras tanto aparecen como pendientes.
-            </InfoHint>
-          </div>
-          {overview ? (
-            <>
-              <p className="text-hero -ml-0.5 font-medium tracking-tight">
-                <MoneyFigure value={shown} />
-              </p>
-              <Delta
-                current={shown}
-                previous={day?.previous ?? 0}
-                reference={
-                  isCurrentPeriod || isScrubbing
-                    ? `${previousName} a esta fecha`
-                    : previousName
-                }
-                isLowerBetter
-              />
-            </>
-          ) : (
-            <div className="space-y-2 py-1">
-              <Skeleton className="h-11 w-56" />
-              <Skeleton className="h-4 w-64" />
-            </div>
-          )}
-        </div>
-
-        <div className="mt-4 px-2 pb-2">
-          <SpendPaceChart
-            days={days}
-            budget={budgetLine}
-            isLoading={!overview}
-            onActiveChange={onActiveChange}
-            names={{
-              actual: capitalize(name),
-              previous: hasPrevious ? capitalize(previousName) : null,
-            }}
-          />
-          <ChartLegend items={legend} className="px-2 pt-1 pb-2" />
-        </div>
-      </div>
-
-      <dl className="divide-y border-t @4xl:grid @4xl:grid-rows-3 @4xl:border-t-0 @4xl:border-l">
-        <BudgetStat overview={overview} period={period} />
-        <IncomeStat overview={overview} />
-        <BalanceStat overview={overview} />
-      </dl>
-    </section>
+      <SpendPaceChart
+        days={days}
+        budget={budgetLine}
+        isLoading={!overview}
+        onActiveChange={onActiveChange}
+        names={{
+          actual: capitalize(name),
+          previous: hasPrevious ? capitalize(previousName) : null,
+        }}
+      />
+      <ChartLegend items={legend} className="px-2 pt-1 pb-2" />
+    </HeroPanel>
   );
 }
 
 const NOTE_LINK_CLASS =
   "text-foreground decoration-border hover:decoration-foreground focus-visible:ring-ring/50 rounded-sm font-medium underline underline-offset-4 transition-colors duration-150 outline-none focus-visible:ring-[3px]";
-
-const FigureSkeleton = () => <Skeleton className="h-7 w-28" />;
 
 function BudgetStat({
   overview,
@@ -225,9 +207,8 @@ function BudgetStat({
   const free = left - (overview?.upcomingTotal ?? 0);
   const { daysLeft, isCurrentPeriod } = period;
 
-  const note = !overview
-    ? undefined
-    : left < 0
+  const note =
+    left < 0
       ? `El presupuesto es de ${formatAmount(monthlyBudget)}`
       : !isCurrentPeriod
         ? `De ${formatAmount(monthlyBudget)}`
@@ -251,14 +232,11 @@ function BudgetStat({
           cobros pendientes.
         </InfoHint>
       }
+      isLoading={!overview}
       value={
-        overview ? (
-          <span className={left < 0 ? "text-destructive" : undefined}>
-            <MoneyFigure value={Math.abs(left)} />
-          </span>
-        ) : (
-          <FigureSkeleton />
-        )
+        <span className={left < 0 ? "text-destructive" : undefined}>
+          <MoneyFigure value={Math.abs(left)} />
+        </span>
       }
       note={note}
     />
@@ -280,15 +258,10 @@ function IncomeStat({ overview }: { overview: Overview | null }) {
           Lo que llegó a la cuenta: el monto más IVA, menos el ISR retenido.
         </InfoHint>
       }
-      value={
-        overview ? (
-          <MoneyFigure value={overview.income.net} />
-        ) : (
-          <FigureSkeleton />
-        )
-      }
+      isLoading={!overview}
+      value={<MoneyFigure value={overview?.income.net ?? 0} />}
       note={
-        !overview ? undefined : count > 0 ? (
+        count > 0 ? (
           count === 1 ? (
             "1 ingreso"
           ) : (
@@ -312,13 +285,12 @@ function BalanceStat({ overview }: { overview: Overview | null }) {
   return (
     <Stat
       label="Balance"
-      value={overview ? <MoneyFigure value={balance} /> : <FigureSkeleton />}
+      isLoading={!overview}
+      value={<MoneyFigure value={balance} />}
       note={
-        !overview
-          ? undefined
-          : balance < 0
-            ? "Salió más de lo que entró"
-            : "Ingresos netos menos gastos"
+        balance < 0
+          ? "Salió más de lo que entró"
+          : "Ingresos netos menos gastos"
       }
     />
   );

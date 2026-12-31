@@ -1,7 +1,12 @@
 import { IncomeKind } from "@prisma/client";
 import { z } from "zod";
 
-import { civilToday } from "~/lib/civil-date";
+import {
+  addCivilDays,
+  civilDaysBetween,
+  civilDayStart,
+  civilToday,
+} from "~/lib/civil-date";
 import { bucketByCycle, buildCycleSeries } from "~/lib/cycles";
 import { roundToCents, sumIncomeTotals } from "~/lib/income";
 import { DomainError, respond } from "~/server/api/contract";
@@ -31,6 +36,9 @@ function roundTotals<T extends Record<string, number>>(totals: T): T {
   return out as T;
 }
 
+const sumAmounts = (rows: { amount: number }[]) =>
+  roundToCents(rows.reduce((total, { amount }) => total + amount, 0));
+
 export const useAnalytics = createTRPCRouter({
   /**
    * Todo lo que pinta la pantalla de inicio, en una sola consulta: así aparece
@@ -58,6 +66,18 @@ export const useAnalytics = createTRPCRouter({
 
           const now = new Date();
           const isOpen = input.from <= now && now < input.to;
+          const day = (instant: Date) => civilToday(timeZone, instant);
+          // Un periodo abierto se compara contra el anterior a la misma altura:
+          // medio mes contra un mes completo siempre parecería un ahorro.
+          const previousUntil = isOpen
+            ? civilDayStart(
+                addCivilDays(
+                  day(input.previousFrom),
+                  civilDaysBetween(day(input.from), day(now)) + 1,
+                ),
+                timeZone,
+              )
+            : input.from;
           const horizon = new Date(
             Math.max(input.to.getTime(), now.getTime() + CHARGES_AHEAD_MS),
           );
@@ -70,13 +90,12 @@ export const useAnalytics = createTRPCRouter({
             categories,
             incomes,
             previousIncomes,
-            recurring,
             recent,
             nextCharges,
           ] = await Promise.all([
             ctx.db.expense.findMany({
               where: { workspaceId, date: current },
-              select: { date: true, amount: true },
+              select: { date: true, amount: true, chargeOn: true },
               orderBy: { date: "asc" },
             }),
             ctx.db.expense.findMany({
@@ -92,7 +111,13 @@ export const useAnalytics = createTRPCRouter({
             }),
             ctx.db.expense.groupBy({
               by: ["categoryId"],
-              where: { workspaceId, date: previous },
+              where: {
+                workspaceId,
+                date: {
+                  gte: input.previousFrom,
+                  lt: previousUntil < input.from ? previousUntil : input.from,
+                },
+              },
               _sum: { amount: true },
             }),
             ctx.db.category.findMany({
@@ -113,10 +138,6 @@ export const useAnalytics = createTRPCRouter({
               where: { workspaceId, date: previous },
               select: { amount: true, iva: true, isr: true },
             }),
-            ctx.db.expense.aggregate({
-              where: { workspaceId, date: current, chargeOn: { not: null } },
-              _sum: { amount: true },
-            }),
             ctx.db.expense.findMany({
               where: { workspaceId, date: current },
               include: expenseInclude,
@@ -126,13 +147,10 @@ export const useAnalytics = createTRPCRouter({
             isOpen ? listUpcomingCharges(ctx.db, ctx.viewer, horizon) : [],
           ]);
 
-          const endsOn = civilToday(timeZone, input.to);
+          const endsOn = day(input.to);
           const upcoming = nextCharges.filter(
             ({ chargeOn }) => chargeOn < endsOn,
           );
-
-          const sum = (rows: { amount: number }[]) =>
-            roundToCents(rows.reduce((total, row) => total + row.amount, 0));
 
           const spentBy = new Map(
             groups.map((group) => [
@@ -148,29 +166,34 @@ export const useAnalytics = createTRPCRouter({
           );
 
           return {
-            spent: sum(daily),
+            spent: sumAmounts(daily),
             expenseCount: daily.length,
-            previousSpent: sum(previousDaily),
-            recurringSpent: roundToCents(recurring._sum.amount ?? 0),
+            previousSpent: sumAmounts(previousDaily),
             income: {
               ...roundTotals(sumIncomeTotals(incomes)),
               count: incomes.length,
             },
             previousIncome: roundTotals(sumIncomeTotals(previousIncomes)),
-            daily,
+            daily: daily.map(({ date, amount, chargeOn }) => ({
+              date,
+              amount,
+              /** Lo registró una suscripción. */
+              isRecurring: chargeOn !== null,
+            })),
             previousDaily,
             categories: categories
               .map((category) => ({
                 ...category,
                 total: roundToCents(spentBy.get(category.id)?.total ?? 0),
                 count: spentBy.get(category.id)?.count ?? 0,
+                /** Si el periodo sigue abierto, hasta el mismo día. */
                 previousTotal: roundToCents(previousBy.get(category.id) ?? 0),
               }))
               .sort((a, b) => b.total - a.total),
             recent,
             /** Los que faltan dentro del periodo. */
             upcoming,
-            upcomingTotal: sum(upcoming),
+            upcomingTotal: sumAmounts(upcoming),
             /** Los siguientes, caigan o no en el periodo. */
             nextCharges: nextCharges.slice(0, NEXT_CHARGES),
           };
@@ -226,7 +249,7 @@ export const useAnalytics = createTRPCRouter({
           const [expenses, incomes] = await Promise.all([
             ctx.db.expense.findMany({
               where: { workspaceId, date: span },
-              select: { date: true, amount: true },
+              select: { date: true, amount: true, chargeOn: true },
             }),
             ctx.db.income.findMany({
               where: { workspaceId, date: span },
@@ -251,14 +274,19 @@ export const useAnalytics = createTRPCRouter({
               const cycleExpenses = expenseBuckets[index] ?? [];
               const cycleIncomes = incomeBuckets[index] ?? [];
 
-              const spent = roundToCents(
-                cycleExpenses.reduce((sum, row) => sum + row.amount, 0),
-              );
+              const spent = sumAmounts(cycleExpenses);
               const income = roundTotals(sumIncomeTotals(cycleIncomes));
 
               return {
                 ...cycle,
-                expenses: { total: spent, count: cycleExpenses.length },
+                expenses: {
+                  total: spent,
+                  count: cycleExpenses.length,
+                  /** La parte que cobraron las suscripciones. */
+                  recurring: sumAmounts(
+                    cycleExpenses.filter(({ chargeOn }) => chargeOn !== null),
+                  ),
+                },
                 income: { ...income, count: cycleIncomes.length },
                 balance: roundToCents(income.net - spent),
               };

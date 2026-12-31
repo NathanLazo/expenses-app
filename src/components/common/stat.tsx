@@ -1,3 +1,4 @@
+import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
 
 type StatProps = {
@@ -6,12 +7,20 @@ type StatProps = {
   hint?: React.ReactNode;
   value: React.ReactNode;
   note?: React.ReactNode;
+  isLoading?: boolean;
   className?: string;
 };
 
 /** Cifra dentro de un panel. En un contenedor angosto el importe pasa a la
  *  derecha; en uno ancho queda debajo del nombre. */
-export function Stat({ label, hint, value, note, className }: StatProps) {
+export function Stat({
+  label,
+  hint,
+  value,
+  note,
+  isLoading,
+  className,
+}: StatProps) {
   return (
     <div
       className={cn(
@@ -24,13 +33,15 @@ export function Stat({ label, hint, value, note, className }: StatProps) {
           {label}
           {hint}
         </dt>
-        {note ? (
+        {note && !isLoading ? (
           <dd className="text-muted-foreground text-xs text-pretty tabular-nums @4xl:order-last @4xl:mt-0.5">
             {note}
           </dd>
         ) : null}
       </div>
-      <dd className="text-figure shrink-0 font-medium">{value}</dd>
+      <dd className="text-figure shrink-0 font-medium">
+        {isLoading ? <Skeleton className="h-7 w-28" /> : value}
+      </dd>
     </div>
   );
 }

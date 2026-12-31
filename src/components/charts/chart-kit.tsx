@@ -29,6 +29,16 @@ export const REVEAL_PROPS = {
   animationEasing: "cubic-bezier(0.77, 0, 0.175, 1)",
 } as const;
 
+/** Punta redondeada sobre una base recta; al señalar una, las demás se apagan. */
+export const BAR_PROPS = {
+  lineCap: 4,
+  squareBase: true,
+  fadedOpacity: 0.45,
+} as const;
+
+/** Barras apiladas: 2px de aire entre segmentos. */
+export const STACKED_BAR_PROPS = { ...BAR_PROPS, stackGap: 2 } as const;
+
 export const DATE_PILL_CLASS =
   "rounded-sm bg-foreground px-2 py-0.5 text-xs text-background shadow-none dark:bg-foreground dark:text-background";
 
@@ -89,6 +99,53 @@ export function ReferenceLabel({
     </text>
   );
 }
+
+/** Franja detrás de ciertas columnas: el mes elegido o los fines de semana. */
+export function ColumnBands({
+  isMarked,
+  hasLabel,
+}: {
+  isMarked: (index: number) => boolean;
+  /** Abarca también el nombre de la columna, como una pestaña. */
+  hasLabel?: boolean;
+}) {
+  const { data, barScale, bandWidth, barXAccessor, innerHeight, margin } =
+    useChartStable();
+  if (!barScale || !bandWidth || !barXAccessor) return null;
+
+  const step = barScale.step();
+  const top = hasLabel ? 4 - margin.top : 0;
+  const bottom = hasLabel ? innerHeight + margin.bottom - 4 : innerHeight;
+
+  // Las columnas contiguas van en una sola franja: dos pegadas dejan ver la
+  // costura.
+  const runs: { x: number; count: number }[] = [];
+  data.forEach((row, index) => {
+    if (!isMarked(index)) return;
+    const last = runs.at(-1);
+    if (last && isMarked(index - 1)) last.count += 1;
+    else {
+      const x = barScale(barXAccessor(row)) ?? 0;
+      runs.push({ x: x - (step - bandWidth) / 2, count: 1 });
+    }
+  });
+
+  return runs.map(({ x, count }) => (
+    <rect
+      key={x}
+      x={x}
+      y={top}
+      width={step * count}
+      height={bottom - top}
+      rx={hasLabel ? 5 : 0}
+      className="fill-muted"
+    />
+  ));
+}
+
+// bklit decide el orden de las capas por el nombre del componente; con éste, la
+// franja queda sobre la retícula y debajo de las barras.
+ColumnBands.displayName = "ReferenceArea";
 
 export type LegendItem = {
   label: string;

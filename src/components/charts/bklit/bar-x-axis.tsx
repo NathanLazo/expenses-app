@@ -73,7 +73,9 @@ function BarXAxisLabel({
   const fadeRadius = tickerHalfWidth + fadeBuffer;
 
   let opacity = 1;
-  if (isHovering && crosshairX !== null) {
+  // Zen Expenses: without a pill (`tickerHalfWidth={0}`) nothing covers the
+  // label, so it stays.
+  if (tickerHalfWidth > 0 && isHovering && crosshairX !== null) {
     const distance = Math.abs(x - crosshairX);
     if (distance < tickerHalfWidth) {
       opacity = 0;

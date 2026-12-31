@@ -12,6 +12,7 @@ import {
   ChartCursor,
   GRID_PROPS,
   REVEAL_PROPS,
+  STACKED_BAR_PROPS,
 } from "~/components/charts/chart-kit";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { MONTH_NAMES } from "~/lib/format";
@@ -93,15 +94,13 @@ export default function ForecastChart({
           dataKey="charged"
           fill="var(--chart-1)"
           colorKey="color"
-          lineCap={4}
-          fadedOpacity={0.45}
+          {...STACKED_BAR_PROPS}
         />
         <Bar
           dataKey="pending"
           fill="var(--chart-1)"
           colorKey="color"
-          lineCap={4}
-          fadedOpacity={0.45}
+          {...STACKED_BAR_PROPS}
           dither={PENDING_DITHER}
         />
         <BarXAxis maxLabels={{ base: 6, sm: 12 }} tickerHalfWidth={0} />

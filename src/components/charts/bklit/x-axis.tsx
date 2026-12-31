@@ -66,6 +66,9 @@ export interface XAxisProps {
   tickMode?: "domain" | "data";
   /** Optional labels aligned with data rows for the displayed ticks. */
   labels?: string[];
+  /** Zen Expenses: keep the outer labels inside the plot instead of centering
+   * them on its edges. */
+  alignEdges?: boolean;
 }
 
 interface AxisTick {
@@ -83,6 +86,7 @@ interface XAxisLabelProps {
   color: string | undefined;
   animatePosition: boolean;
   className: string | undefined;
+  justify: "center" | "flex-start" | "flex-end";
 }
 
 // Memoised on its resolved opacity / color: a pointer move re-renders only
@@ -94,6 +98,7 @@ const XAxisLabel = memo(function XAxisLabel({
   color,
   animatePosition,
   className,
+  justify,
 }: XAxisLabelProps) {
   return (
     <div
@@ -103,7 +108,7 @@ const XAxisLabel = memo(function XAxisLabel({
         bottom: 12,
         width: 0,
         display: "flex",
-        justifyContent: "center",
+        justifyContent: justify,
         transition: animatePosition
           ? `left ${X_AXIS_POSITION_TWEEN_MS}ms cubic-bezier(${LINE_LOADING_PULSE_EASE.join(", ")})`
           : undefined,
@@ -611,6 +616,7 @@ const XAxisInner = memo(function XAxisInner({
   nearbyLabelColor,
   highlightRadius = 80,
   labelClassName,
+  alignEdges = false,
   container,
 }: XAxisProps & { container: HTMLDivElement }) {
   const {
@@ -718,6 +724,13 @@ const XAxisInner = memo(function XAxisInner({
                   nearbyColor,
                 )
               : undefined
+          }
+          justify={
+            alignEdges && item.x <= margin.left + 1
+              ? "flex-start"
+              : alignEdges && item.x >= width - margin.right - 1
+                ? "flex-end"
+                : "center"
           }
           key={`${item.date.getTime()}-${item.x}`}
           label={item.label}

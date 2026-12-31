@@ -91,6 +91,9 @@ export interface BarProps {
   insideStroke?: string;
   /** Line cap style for bar ends: "round", "butt", or a number for custom radius. Default: "round" */
   lineCap?: BarLineCap;
+  /** Zen Expenses: round only the value end and keep the base square. On a
+   * stack, only the outermost segment with a value is rounded. */
+  squareBase?: boolean;
   /** Whether to animate the bars. Default: true */
   animate?: boolean;
   /** Animation type: "grow" (height) or "fade" (opacity + blur). Default: "grow" */
@@ -258,6 +261,7 @@ interface AnimatedBarProps extends Omit<BarPaint, "fill"> {
   fill: string;
   rx: number;
   ry: number;
+  clip?: string;
   index: number;
   isFaded: boolean;
   animationType: BarAnimationType;
@@ -288,6 +292,7 @@ function AnimatedBar({
   insideStrokeWidth,
   rx,
   ry,
+  clip,
   index,
   isFaded,
   animationType,
@@ -376,12 +381,22 @@ function AnimatedBar({
           ry={Math.max(0, ry - layer.inset)}
           stroke={layer.stroke}
           strokeWidth={layer.strokeWidth}
+          style={{ clipPath: clip }}
           transition={enterAnim}
         />
       ))}
       {label}
     </g>
   );
+}
+
+/** Clip that rounds only the end of the bar away from its base. */
+function endClip(radius: number, value: number, isHorizontal: boolean) {
+  const r = `${radius}px`;
+  if (isHorizontal) {
+    return `inset(0 round ${value < 0 ? `${r} 0 0 ${r}` : `0 ${r} ${r} 0`})`;
+  }
+  return `inset(0 round ${value < 0 ? `0 0 ${r} ${r}` : `${r} ${r} 0 0`})`;
 }
 
 /** Geometry for one bar — independent of hover, so it is memoized once. */
@@ -393,6 +408,8 @@ interface BarGeometry {
   width: number;
   height: number;
   rx: number;
+  /** CSS clip that rounds just the value end (`squareBase`). */
+  clip?: string;
   growOrigin: number;
   /** Per-bar fill from `colorKey`. */
   fill?: string;
@@ -462,6 +479,7 @@ const StaticBar = memo(function StaticBar({
                   ry={rx}
                   stroke={layer.stroke}
                   strokeWidth={layer.strokeWidth}
+                  style={{ clipPath: geometry.clip }}
                   transition={morphTransition}
                 />
               );
@@ -474,6 +492,7 @@ const StaticBar = memo(function StaticBar({
                 ry={rx}
                 stroke={layer.stroke}
                 strokeWidth={layer.strokeWidth}
+                style={{ clipPath: geometry.clip }}
                 {...insetRect(geometry, layer.inset)}
               />
             );
@@ -530,6 +549,7 @@ const BarInner = memo(function BarInner({
   insideStrokeWidth = 0,
   insideStroke,
   lineCap = "round",
+  squareBase = false,
   animate = true,
   animationType = "grow",
   fadedOpacity = 0.3,
@@ -642,6 +662,11 @@ const BarInner = memo(function BarInner({
     // - For stacked without gap: only apply to the last series
     const applyRounding = !stacked || stackGap > 0 || isLastSeries;
     const effectiveRx = applyRounding ? cornerRadius : 0;
+    const isStackEnd = (row: Record<string, unknown>, key: string) =>
+      !stacked ||
+      lineKeys
+        .slice(lineKeys.indexOf(key) + 1)
+        .every((other) => !(Math.abs(Number(row[other] ?? 0)) > 0));
     const isRange = Boolean(baseKey) && !stacked;
 
     for (let i = 0; i < data.length; i++) {
@@ -729,6 +754,20 @@ const BarInner = memo(function BarInner({
             value >= 0
               ? offsetY - fullHeight - stackIndex * stackGap
               : offsetY + fullHeight + stackIndex * stackGap - barHeight;
+
+          if (squareBase) {
+            // The stack ends exactly at its total: the gap comes out of the
+            // outer segment, and the first one stays on the baseline.
+            const isOnBase = lineKeys
+              .slice(0, lineKeys.indexOf(dataKey))
+              .every((key) => !(Math.abs(Number(d[key] ?? 0)) > 0));
+            const gap = isOnBase ? 0 : stackGap;
+            barHeight = Math.max(fullHeight - gap, Math.min(fullHeight, 1));
+            y =
+              value >= 0
+                ? offsetY - fullHeight
+                : offsetY + fullHeight - barHeight;
+          }
         } else {
           y = Math.min(valuePos, baseY);
         }
@@ -826,7 +865,11 @@ const BarInner = memo(function BarInner({
         y,
         width: barW,
         height: barHeight,
-        rx: effectiveRx,
+        rx: squareBase ? 0 : effectiveRx,
+        clip:
+          squareBase && cornerRadius > 0 && isStackEnd(d, dataKey)
+            ? endClip(cornerRadius, value, isHorizontal)
+            : undefined,
         growOrigin,
         fill: typeof rowFill === "string" && rowFill ? rowFill : undefined,
         valueLabel,
@@ -858,6 +901,7 @@ const BarInner = memo(function BarInner({
     seriesCount,
     seriesIndex,
     showValue,
+    squareBase,
     stackGap,
     stackOffsets,
     stacked,
@@ -980,6 +1024,7 @@ const BarInner = memo(function BarInner({
               revealEpoch={revealEpoch}
               rx={bar.rx}
               ry={bar.rx}
+              clip={bar.clip}
               staggerDelay={calculatedStaggerDelay}
               valueLabel={bar.valueLabel}
               valueLabelClassName={valueLabelClassName}

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { Bullet } from "~/components/charts/bullet";
 import { CategoryIcon } from "~/components/common/category-icon";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { cn } from "~/lib/utils";
@@ -42,30 +43,13 @@ export function CategoryBars({ categories }: { categories: CategoryBar[] }) {
                 <span className="text-ui block truncate font-medium">
                   {name}
                 </span>
-                <span aria-hidden className="relative block h-2">
-                  <span
-                    className="absolute inset-y-0.5 left-0 rounded-r-full"
-                    style={{
-                      width: `${(Math.min(total, budget ?? total) / scale) * 100}%`,
-                      backgroundColor: color,
-                    }}
-                  />
-                  {isOver && budget !== null ? (
-                    <span
-                      className="bg-destructive absolute inset-y-0.5 rounded-r-full"
-                      style={{
-                        left: `calc(${(budget / scale) * 100}% + 2px)`,
-                        width: `calc(${(excess / scale) * 100}% - 2px)`,
-                      }}
-                    />
-                  ) : null}
-                  {budget !== null ? (
-                    <span
-                      className="bg-foreground absolute inset-y-0 w-0.5 -translate-x-1/2"
-                      style={{ left: `${(budget / scale) * 100}%` }}
-                    />
-                  ) : null}
-                </span>
+                <Bullet
+                  value={total}
+                  reference={budget}
+                  isLimit
+                  scale={scale}
+                  color={color}
+                />
               </span>
               <span className="text-right tabular-nums">
                 <span className="text-ui block font-medium">

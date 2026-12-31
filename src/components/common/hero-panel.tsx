@@ -1,0 +1,77 @@
+import { MoneyFigure } from "~/components/common/money";
+import { Skeleton } from "~/components/ui/skeleton";
+import { cn } from "~/lib/utils";
+
+type HeroPanelProps = {
+  /** Nombre de la región, para lectores de pantalla. */
+  label: string;
+  title: string;
+  /** Un `<InfoHint>` junto al título. */
+  hint?: React.ReactNode;
+  /** Control a la derecha del título. */
+  control?: React.ReactNode;
+  /** `null` mientras carga. */
+  value: number | null;
+  note?: React.ReactNode;
+  /** Gráfica y leyenda. */
+  children: React.ReactNode;
+  /** Tres `<Stat>`. */
+  stats: React.ReactNode;
+};
+
+/**
+ * Lo primero que se lee en una pantalla: una cifra, la gráfica que la explica y
+ * tres datos de apoyo. Al recorrer la gráfica, la cifra pasa a ese punto.
+ */
+export function HeroPanel({
+  label,
+  title,
+  hint,
+  control,
+  value,
+  note,
+  children,
+  stats,
+}: HeroPanelProps) {
+  const isLoading = value === null;
+
+  return (
+    <section
+      aria-label={label}
+      className="surface grid overflow-hidden @4xl:grid-cols-[minmax(0,1fr)_16rem]"
+    >
+      <div className="flex min-w-0 flex-col overflow-clip pt-4">
+        <div className="space-y-1 px-4">
+          <div className="flex min-h-5 items-start justify-between gap-4">
+            <div className="text-muted-foreground text-ui flex min-w-0 items-center gap-0.5">
+              <h2 className="truncate">{title}</h2>
+              {hint}
+            </div>
+            {/* El control es más alto que el título; no debe empujar la cifra. */}
+            {control ? <div className="-my-1.5 shrink-0">{control}</div> : null}
+          </div>
+          {isLoading ? (
+            <Skeleton className="my-1 h-11 w-56" />
+          ) : (
+            <p className="text-hero -ml-0.5 font-medium tracking-tight">
+              <MoneyFigure value={value} />
+            </p>
+          )}
+          {note === undefined ? null : isLoading ? (
+            <Skeleton className="h-4 w-64" />
+          ) : (
+            note
+          )}
+        </div>
+
+        <div className={cn("px-2 pb-2", note === undefined ? "mt-1" : "mt-4")}>
+          {children}
+        </div>
+      </div>
+
+      <dl className="divide-y border-t @4xl:grid @4xl:grid-rows-3 @4xl:border-t-0 @4xl:border-l">
+        {stats}
+      </dl>
+    </section>
+  );
+}

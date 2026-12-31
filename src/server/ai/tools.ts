@@ -708,6 +708,8 @@ export function createChatTools({
             from: cycle.startsOn,
             to: cycle.endsOn,
             spent: cycle.expenses.total,
+            // La parte que registraron las suscripciones.
+            recurringSpent: cycle.expenses.recurring,
             expenseCount: cycle.expenses.count,
             incomeNet: cycle.income.net,
             incomeBase: cycle.income.base,
