@@ -53,6 +53,10 @@ type ChatComposerProps = {
 
 const MAX_LENGTH = 4_000;
 
+/** Enviar y detener ocupan el mismo botón. */
+const SWAP_CLASS =
+  "transition-[opacity,scale] duration-150 starting:scale-90 starting:opacity-0 motion-reduce:starting:scale-100";
+
 const never = () => () => undefined;
 // `capture` sólo existe donde el sistema puede abrir la cámara: es más fiable
 // que adivinar por el ancho de la ventana.
@@ -243,9 +247,9 @@ export function ChatComposer({
           onPress={isBusy ? onStop : submit}
         >
           {isBusy ? (
-            <Square key="stop" className="fade-enter fill-current" />
+            <Square key="stop" className={cn(SWAP_CLASS, "fill-current")} />
           ) : (
-            <ArrowUp key="send" className="fade-enter" />
+            <ArrowUp key="send" className={SWAP_CLASS} />
           )}
         </ComposerButton>
       </div>

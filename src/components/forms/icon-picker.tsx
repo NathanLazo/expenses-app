@@ -5,7 +5,7 @@ import * as RadioGroup from "@radix-ui/react-radio-group";
 import { cn } from "~/lib/utils";
 
 const CELL_CLASS =
-  "focus-visible:ring-ring/50 size-10 rounded-md border text-center text-lg transition-[background-color,border-color,transform] duration-150 outline-none focus-visible:ring-[3px] active:scale-[0.96] motion-reduce:active:scale-100";
+  "focus-visible:ring-ring/50 size-10 rounded-md border text-center text-lg transition-[background-color,border-color,scale] duration-150 outline-none focus-visible:ring-[3px] active:scale-[0.96] motion-reduce:active:scale-100";
 
 const SELECTED_CLASS = "bg-accent border-ring";
 

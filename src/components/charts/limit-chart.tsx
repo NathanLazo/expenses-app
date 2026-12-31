@@ -8,8 +8,8 @@ import { BarXAxis } from "~/components/charts/bklit/bar-x-axis";
 import { Grid } from "~/components/charts/bklit/grid";
 import {
   GRID_PROPS,
-  REVEAL_PROPS,
   STACKED_BAR_PROPS,
+  STILL_PROPS,
 } from "~/components/charts/chart-kit";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { MONTH_NAMES } from "~/lib/format";
@@ -67,7 +67,7 @@ export default function LimitChart({
         rowLabel: "Periodo",
         formatValue: formatAmount,
       }}
-      {...REVEAL_PROPS}
+      {...STILL_PROPS}
     >
       <Grid
         {...GRID_PROPS}

@@ -8,7 +8,7 @@ import { toast } from "sonner";
 
 import { ErrorState } from "~/components/common/error-state";
 import { MeterBar } from "~/components/common/meter-bar";
-import { MoneyFigure } from "~/components/common/money";
+import { RollingMoney } from "~/components/common/money";
 import { Panel } from "~/components/common/panel";
 import { SegmentedControl } from "~/components/common/segmented-control";
 import { usePeriod } from "~/components/providers/period-provider";
@@ -241,7 +241,7 @@ function PlanPanel({
               />
             ) : null}
             <p className="flex flex-wrap items-baseline gap-x-2">
-              <MoneyFigure
+              <RollingMoney
                 value={price.amount}
                 currency={price.currency}
                 className="text-hero -ml-0.5 font-medium tracking-tight"

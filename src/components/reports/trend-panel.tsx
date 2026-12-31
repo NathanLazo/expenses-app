@@ -91,6 +91,7 @@ export function TrendPanel({
         />
       }
       value={shown ? shown.balance : null}
+      peers={cycles?.map(({ balance }) => balance)}
       note={
         <p className="text-muted-foreground text-ui tabular-nums">
           {shown ? describeBalance(shown, formatPercent) : null}

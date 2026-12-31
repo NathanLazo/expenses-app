@@ -237,6 +237,12 @@ export function createZenEngine(
       theme.disconnect();
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
+      // El navegador guarda pocos contextos. Se espera a que el lienzo salga de
+      // la página: React lo vuelve a usar al montar dos veces en desarrollo.
+      setTimeout(() => {
+        if (canvas.isConnected) return;
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
+      });
     },
   };
 }

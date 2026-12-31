@@ -13,22 +13,26 @@ import { createZenEngine, type ZenEngine } from "./engine";
  */
 export function ZenStones({
   count,
+  isStill = false,
   className,
 }: {
   /** Cuántas piedras hay en su sitio, de 0 a 5. */
   count: number;
+  /** Sin caída ni seguir al puntero, donde se entra todos los días. */
+  isStill?: boolean;
   className?: string;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<ZenEngine | null>(null);
   const countRef = useRef(count);
   const reduceMotion = useReducedMotion();
+  const animate = !isStill && !reduceMotion;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const engine = createZenEngine(canvas, { animate: !reduceMotion });
+    const engine = createZenEngine(canvas, { animate });
     engineRef.current = engine;
     engine?.setCount(countRef.current);
 
@@ -47,7 +51,7 @@ export function ZenStones({
       engine?.destroy();
       engineRef.current = null;
     };
-  }, [reduceMotion]);
+  }, [animate]);
 
   useEffect(() => {
     countRef.current = count;

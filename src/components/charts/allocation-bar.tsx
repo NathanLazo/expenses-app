@@ -51,7 +51,7 @@ export function AllocationBar({
             key={id}
             onPointerEnter={() => onActiveChange(id)}
             className={cn(
-              "absolute inset-0 transition-[clip-path,opacity] duration-300 ease-out motion-reduce:transition-opacity",
+              "glide absolute inset-0",
               activeId && activeId !== id && "opacity-25",
             )}
             style={{
@@ -75,7 +75,7 @@ export function AllocationBar({
             key={id}
             at={(start + stop) / 2}
             className={cn(
-              "top-4 bottom-0 transition-[transform,opacity]",
+              "top-4 bottom-0",
               activeId && activeId !== id && "opacity-25",
               // Sin espacio, los iconos se encimarían.
               share < 3.5 ? "hidden" : share < 8 && "@max-xl:hidden",
@@ -105,7 +105,7 @@ function Offset({
   return (
     <span
       className={cn(
-        "pointer-events-none absolute inset-x-0 inset-y-0 transition-transform duration-300 ease-out motion-reduce:transition-none",
+        "glide pointer-events-none absolute inset-x-0 inset-y-0",
         className,
       )}
       style={{ transform: `translateX(${at}%)` }}

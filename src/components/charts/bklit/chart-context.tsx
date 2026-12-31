@@ -69,7 +69,9 @@ export const defaultScatterColors = [
  * springing (springs would lag behind a dense series). The hover highlight
  * band follows the same rule.
  */
-export const DISCRETE_INTERACTION_LABEL_THRESHOLD = 60;
+// Zen Expenses: the cursor is how a chart is read here, so it never trails the
+// pointer (upstream: 60).
+export const DISCRETE_INTERACTION_LABEL_THRESHOLD = 0;
 
 export interface Margin {
   top: number;

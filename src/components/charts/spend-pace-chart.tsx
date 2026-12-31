@@ -1,14 +1,12 @@
 "use client";
 
 import { curveMonotoneX } from "d3-shape";
-import { useTheme } from "next-themes";
 import { useMemo } from "react";
 
 import { Area } from "~/components/charts/bklit/area";
 import { AreaChart } from "~/components/charts/bklit/area-chart";
 import { Grid } from "~/components/charts/bklit/grid";
 import { Line } from "~/components/charts/bklit/line";
-import { ChartShaderReveal } from "~/components/charts/bklit/shader-reveal/chart-shader-reveal";
 import { XAxis } from "~/components/charts/bklit/x-axis";
 import { YAxis } from "~/components/charts/bklit/y-axis";
 import {
@@ -17,7 +15,7 @@ import {
   chartMargin,
   GRID_PROPS,
   ReferenceLabel,
-  REVEAL_PROPS,
+  useChartMotion,
 } from "~/components/charts/chart-kit";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { formatDayTick } from "~/lib/format";
@@ -43,8 +41,8 @@ export default function SpendPaceChart({
   names,
   className,
 }: SpendPaceChartProps) {
-  const { resolvedTheme } = useTheme();
   const { formatAmount, formatCompactAmount } = useAppSettings();
+  const motion = useChartMotion();
 
   const rows = useMemo(
     () => days.map((day) => (budget ? { ...day, budget } : day)),
@@ -58,6 +56,9 @@ export default function SpendPaceChart({
 
   return (
     <AreaChart
+      // Al llegar los datos se monta de nuevo: si no, la librería termina antes
+      // su animación de espera y los esconde hasta tres segundos más.
+      key={isLoading ? "espera" : "datos"}
       data={rows}
       status={isLoading ? "loading" : "ready"}
       margin={{
@@ -87,7 +88,7 @@ export default function SpendPaceChart({
         formatValue: formatAmount,
         formatRow: (value) => formatDayTick(value as Date),
       }}
-      {...REVEAL_PROPS}
+      {...motion}
     >
       <Grid {...GRID_PROPS} />
       {names.previous ? (
@@ -143,12 +144,6 @@ export default function SpendPaceChart({
         dotColor={(_point, line) =>
           line.dataKey === "budget" ? "transparent" : line.stroke
         }
-      />
-      <ChartShaderReveal
-        palette="series"
-        blend={resolvedTheme === "dark" ? "plus-lighter" : "normal"}
-        intensity={resolvedTheme === "dark" ? 0.5 : 0.4}
-        hover={false}
       />
       <ActivePoint onChange={onActiveChange} />
     </AreaChart>

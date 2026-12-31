@@ -3,7 +3,7 @@
 import { animate, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import type { ChartPhase } from "./chart-phase";
-import { LINE_LOADING_PULSE_EASE } from "./line-loading-timing";
+import { DATA_MORPH_EASE } from "./motion-utils";
 import {
   domainsEqual,
   isYDomainTweenPhase,
@@ -87,7 +87,7 @@ function tweenDomains({
 
   const control = animate(0, 1, {
     duration: durationMs / 1000,
-    ease: [...LINE_LOADING_PULSE_EASE],
+    ease: [...DATA_MORPH_EASE],
     onUpdate: (progress) => {
       const next: Record<string, YDomain> = {};
       for (const axisId of axisIds) {

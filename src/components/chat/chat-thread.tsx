@@ -105,7 +105,7 @@ export function ChatThread({
               <>
                 {isThinking ? (
                   <p className="fade-enter text-title leading-6 delay-150">
-                    <span className="text-shimmer">Pensando</span>
+                    <span className="text-pulse">Pensando</span>
                   </p>
                 ) : null}
 

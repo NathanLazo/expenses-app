@@ -14,7 +14,7 @@ import {
   chartMargin,
   ColumnBands,
   GRID_PROPS,
-  REVEAL_PROPS,
+  useChartMotion,
 } from "~/components/charts/chart-kit";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import type { TrendPoint } from "~/lib/api-types";
@@ -49,6 +49,7 @@ export default function TrendChart({
   className,
 }: TrendChartProps) {
   const { formatAmount, formatCompactAmount } = useAppSettings();
+  const motion = useChartMotion();
   const [active, setActive] = useState<number | null>(null);
 
   const rows = useMemo(
@@ -93,7 +94,7 @@ export default function TrendChart({
           rowLabel: "Periodo",
           formatValue: formatAmount,
         }}
-        {...REVEAL_PROPS}
+        {...motion}
       >
         <Grid
           {...GRID_PROPS}

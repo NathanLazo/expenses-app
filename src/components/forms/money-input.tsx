@@ -47,7 +47,7 @@ export function MoneyInput({
     <div
       onClick={() => input.current?.focus()}
       className={cn(
-        "group/money border-input dark:bg-input/30 has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-ring/50 has-aria-invalid:border-destructive has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:ring-destructive/40 flex w-full min-w-0 cursor-text items-center rounded-md border transition-[color,box-shadow] duration-150 has-[input:disabled]:pointer-events-none has-[input:disabled]:opacity-50 has-[input:focus-visible]:ring-[3px]",
+        "group/money border-input dark:bg-input/30 has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-ring/50 has-aria-invalid:border-destructive has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:ring-destructive/40 flex w-full min-w-0 cursor-text items-center rounded-md border transition-[color,border-color,box-shadow] duration-150 has-[input:disabled]:pointer-events-none has-[input:disabled]:opacity-50 has-[input:focus-visible]:ring-[3px]",
         isHero ? "h-16 gap-2 px-4" : "h-9 gap-1.5 pr-1 pl-3",
         className,
       )}

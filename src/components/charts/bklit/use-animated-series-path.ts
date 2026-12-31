@@ -12,7 +12,7 @@ import {
   useState,
 } from "react";
 import { useChartHoverStore } from "./chart-context";
-import { LINE_LOADING_PULSE_EASE } from "./line-loading-timing";
+import { DATA_MORPH_EASE } from "./motion-utils";
 import {
   computeSeriesPathPoints,
   flattenSeriesPath,
@@ -131,12 +131,9 @@ export function useAnimatedSeriesPath({
     [dataSignature, innerWidth, xScaleDomain],
   );
 
-  const settledYDomainKey =
-    (settledYScale as { domain?: () => number[] }).domain?.().join(",") ?? "";
 
   const prevTransitionSignatureRef = useRef(transitionSignature);
   const prevDataSignatureRef = useRef(dataSignature);
-  const prevSettledYDomainKeyRef = useRef(settledYDomainKey);
 
   // Live scale/data inputs for the running tween. The y-domain tween rebuilds
   // `yScale` every frame, so these must not be effect deps — otherwise the
@@ -197,9 +194,6 @@ export function useAnimatedSeriesPath({
   useLayoutEffect(() => {
     const dataChanged = prevDataSignatureRef.current !== dataSignature;
     prevDataSignatureRef.current = dataSignature;
-    const yDomainChanged =
-      prevSettledYDomainKeyRef.current !== settledYDomainKey;
-    prevSettledYDomainKeyRef.current = settledYDomainKey;
 
     if (!shouldAnimate) {
       animatingRef.current = false;
@@ -233,11 +227,10 @@ export function useAnimatedSeriesPath({
     const fromPolyline = from.polyline
       ? from.points
       : flattenSeriesPath(from.points, curve);
-    // When new data also moves the y-domain, hold the line in place while the
-    // grid and y-axis tween to the new scale, then morph straight to its
-    // settled pixels — morphing against the mid-tween scale sends the line
-    // far outside the plot when the magnitude changes (e.g. ~15k → ~10).
-    const holdForYDomain = morph && dataChanged && yDomainChanged;
+    // Morph straight to the settled pixels: against the mid-tween scale the
+    // line goes far outside the plot when the magnitude changes (~15k → ~10).
+    // Zen Expenses: upstream also held the old line while the grid moved, so
+    // for a while it was read against the wrong scale.
 
     // The morph target only depends on these inputs (the settled scale, not
     // the mid-tween one), so its flattened polyline is reused across frames
@@ -295,9 +288,8 @@ export function useAnimatedSeriesPath({
     renderFrame(0);
 
     const control = animate(0, 1, {
-      delay: holdForYDomain ? durationMs / 1000 : 0,
       duration: durationMs / 1000,
-      ease: [...LINE_LOADING_PULSE_EASE],
+      ease: [...DATA_MORPH_EASE],
       onUpdate: renderFrame,
       onComplete: () => {
         animatingRef.current = false;

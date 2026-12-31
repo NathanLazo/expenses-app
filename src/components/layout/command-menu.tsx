@@ -53,6 +53,7 @@ import {
   formatExpenseTitle,
   hasExpenseDescription,
 } from "~/lib/format";
+import { isKeyboardDriven, setInputMode } from "~/lib/input-mode";
 import { NAV_GROUPS } from "~/lib/navigation";
 import { matchRanges, matchScore } from "~/lib/search-match";
 import { THEMES } from "~/lib/themes";
@@ -133,6 +134,12 @@ function Palette({ onClose }: { onClose: () => void }) {
     action();
   };
   const go = (href: string) => run(() => router.push(href));
+  /** Pasa a otro diálogo en el mismo sitio. */
+  const open = (action: () => void) =>
+    run(() => {
+      if (!isKeyboardDriven()) setInputMode("relay");
+      action();
+    });
 
   const askAssistant = run(() => {
     leaveForChat(query);
@@ -165,7 +172,7 @@ function Palette({ onClose }: { onClose: () => void }) {
               search={query}
               icon={Receipt}
               keywords={["registrar", "agregar", "crear"]}
-              onSelect={run(openCreate)}
+              onSelect={open(openCreate)}
             />
             <Item
               label="Nueva suscripción"
@@ -274,7 +281,7 @@ function Palette({ onClose }: { onClose: () => void }) {
 
         <ExpenseResults
           query={query}
-          onPick={(expense) => run(() => openEdit(expense))()}
+          onPick={(expense) => open(() => openEdit(expense))()}
         />
 
         {query.length >= MIN_SEARCH ? (

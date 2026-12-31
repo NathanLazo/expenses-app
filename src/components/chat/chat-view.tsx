@@ -171,6 +171,8 @@ export function ChatView() {
       }
     >
       <div
+        ref={settle}
+        data-quiet
         {...(canWrite ? dropProps : null)}
         onKeyDown={(event) => {
           // Si algo abierto encima ya usó Escape, no era para la respuesta.
@@ -230,7 +232,7 @@ export function ChatView() {
               // Escondido no se puede enfocar ni tocar.
               inert={!isEndBelow}
               onClick={goToEnd}
-              className="bg-popover dark:bg-popover absolute -top-12 left-1/2 size-9 -translate-x-1/2 shadow-md transition-[opacity,translate,background-color] duration-150 ease-out inert:translate-y-1 inert:opacity-0 motion-reduce:inert:translate-y-0"
+              className="bg-popover dark:bg-popover absolute -top-12 left-1/2 size-9 -translate-x-1/2 shadow-md transition-[opacity,translate,scale,background-color] duration-150 ease-out inert:translate-y-1 inert:opacity-0 motion-reduce:inert:translate-y-0"
             >
               <ArrowDown />
             </Button>
@@ -269,6 +271,13 @@ export function ChatView() {
       </div>
     </Page>
   );
+}
+
+/** Al abrir la pantalla todo está en su sitio; sólo entra animado lo que llega
+ *  después. Medir obliga a calcular los estilos con lo que ya había. */
+function settle(root: HTMLDivElement | null) {
+  root?.getBoundingClientRect();
+  root?.removeAttribute("data-quiet");
 }
 
 /** Lo que anuncia un lector de pantalla. */
@@ -313,12 +322,14 @@ function useGlide(isEmpty: boolean) {
     from.current = null;
     if (!box || top === null || reduceMotion) return;
 
+    // A medio camino mediría donde va, no a donde llega.
+    box.getAnimations().forEach((animation) => animation.cancel());
     const offset = top - box.getBoundingClientRect().top;
     if (Math.abs(offset) < 1) return;
     box.animate(
       [{ transform: `translateY(${offset}px)` }, { transform: "none" }],
       {
-        duration: 400,
+        duration: 280,
         easing: getComputedStyle(box).getPropertyValue("--ease-drawer"),
       },
     );

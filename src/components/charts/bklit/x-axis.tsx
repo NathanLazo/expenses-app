@@ -13,7 +13,7 @@ import {
 import { shortDateFmt } from "./chart-formatters";
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from "./chart-phase";
 import { useDatePillPresent } from "./date-pill-store";
-import { LINE_LOADING_PULSE_EASE } from "./line-loading-timing";
+import { DATA_MORPH_CSS_EASE } from "./motion-utils";
 import {
   type ChartLabelCount,
   resolveResponsiveChartLabelCount,
@@ -110,7 +110,7 @@ const XAxisLabel = memo(function XAxisLabel({
         display: "flex",
         justifyContent: justify,
         transition: animatePosition
-          ? `left ${X_AXIS_POSITION_TWEEN_MS}ms cubic-bezier(${LINE_LOADING_PULSE_EASE.join(", ")})`
+          ? `left ${X_AXIS_POSITION_TWEEN_MS}ms ${DATA_MORPH_CSS_EASE}`
           : undefined,
       }}
     >
@@ -119,7 +119,7 @@ const XAxisLabel = memo(function XAxisLabel({
         style={{
           opacity,
           color,
-          transition: "opacity 0.4s ease-in-out, color 0.2s ease-out",
+          transition: "opacity 0.15s ease-out, color 0.15s ease-out",
         }}
       >
         {label}

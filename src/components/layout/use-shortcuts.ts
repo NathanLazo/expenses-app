@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 
 import { useExpenseDialog } from "~/components/expenses/expense-dialog-provider";
 import { usePageAction } from "~/components/layout/page-actions";
+import { setInputMode } from "~/lib/input-mode";
 
 /** Marca el buscador de la página para que `/` lo enfoque. */
 export const PAGE_SEARCH_PROPS = { "data-page-search": "" } as const;
@@ -64,5 +65,17 @@ export function useShortcuts(handlers: {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    // Antes que nadie: lo que abra esta misma tecla ya nace sin animación.
+    const onKey = () => setInputMode("keyboard");
+    const onPointer = () => setInputMode("pointer");
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("pointerdown", onPointer, true);
+    return () => {
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("pointerdown", onPointer, true);
+    };
   }, []);
 }

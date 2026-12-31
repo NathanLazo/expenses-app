@@ -12,9 +12,6 @@ type BulletProps = {
   className?: string;
 };
 
-const MOTION_CLASS =
-  "transition-transform duration-300 ease-in-out motion-reduce:transition-none";
-
 /**
  * Barra con marca de referencia. Al cambiar de referencia o de periodo sólo se
  * mueve con `transform`.
@@ -56,7 +53,7 @@ export function Bullet({
       </span>
       {reference !== null ? (
         <span
-          className={cn("absolute inset-0", MOTION_CLASS)}
+          className="glide absolute inset-0"
           style={{ transform: `translateX(${percent(reference)}%)` }}
         >
           <span className="bg-foreground ring-card absolute inset-y-0 left-0 w-0.5 -translate-x-1/2 ring-1" />
@@ -77,7 +74,7 @@ function Fill({
 }) {
   return (
     <span
-      className={cn("absolute inset-0 rounded-r-full", MOTION_CLASS, className)}
+      className={cn("glide absolute inset-0 rounded-r-full", className)}
       style={{
         backgroundColor: color,
         transform: `translateX(-${100 - percent}%)`,

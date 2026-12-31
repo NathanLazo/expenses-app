@@ -13,8 +13,8 @@ import {
   chartMargin,
   ColumnBands,
   GRID_PROPS,
-  REVEAL_PROPS,
   STACKED_BAR_PROPS,
+  useChartMotion,
 } from "~/components/charts/chart-kit";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { formatDayTick } from "~/lib/format";
@@ -40,6 +40,7 @@ export default function DailyChart({
   className,
 }: DailyChartProps) {
   const { formatAmount, formatCompactAmount } = useAppSettings();
+  const motion = useChartMotion();
 
   const rows = useMemo(
     () =>
@@ -77,7 +78,7 @@ export default function DailyChart({
         rowLabel: "Día",
         formatValue: formatAmount,
       }}
-      {...REVEAL_PROPS}
+      {...motion}
     >
       <Grid
         {...GRID_PROPS}

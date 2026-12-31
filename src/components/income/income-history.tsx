@@ -66,6 +66,7 @@ export function IncomeHistoryPanel({
       }
       control={control}
       value={shown ? shown.net : null}
+      peers={cycles?.map(({ net }) => net)}
       note={
         <p className="text-muted-foreground text-ui tabular-nums">
           {shown

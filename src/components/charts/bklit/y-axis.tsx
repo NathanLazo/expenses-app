@@ -29,11 +29,12 @@ const CROSSHAIR_PILL_HALF_HEIGHT = 16;
 /** Vertical drift (px) of labels fading in / out on a y-domain change. */
 const Y_AXIS_LABEL_SHIFT_PX = 8;
 const Y_AXIS_LABEL_EASE_OUT = [0.23, 1, 0.32, 1] as const;
-const Y_AXIS_LABEL_ENTER_S = 0.4;
-const Y_AXIS_LABEL_EXIT_S = 0.25;
+// Zen Expenses: in step with the data (upstream: 0.4 / 0.25, with a cascade).
+const Y_AXIS_LABEL_ENTER_S = 0.2;
+const Y_AXIS_LABEL_EXIT_S = 0.15;
 const Y_AXIS_LABEL_CLIP_BLEED_PX = 12;
 /** Delay between consecutive entering labels (cascade). */
-const Y_AXIS_LABEL_STAGGER_S = 0.05;
+const Y_AXIS_LABEL_STAGGER_S = 0;
 
 /**
  * Direction labels travel while the y-domain tweens: `-1` (up) when the

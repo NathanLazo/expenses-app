@@ -23,16 +23,16 @@ export function useSheetDrag(close: () => void) {
   const overlay = useRef<HTMLDivElement>(null);
   const drag = useRef<{
     pointerId: number;
+    height: number;
     grabbedAt: number;
     lastY: number;
     lastTime: number;
     velocity: number;
   } | null>(null);
 
-  const moveTo = (offset: number) => {
+  const moveTo = (offset: number, height: number) => {
     const sheet = content.current;
     if (!sheet) return;
-    const height = sheet.offsetHeight;
     const y = offset < 0 ? -rubberBand(-offset, height) : offset;
     sheet.style.transform = `translate3d(0, ${y}px, 0)`;
     if (overlay.current) {
@@ -62,11 +62,13 @@ export function useSheetDrag(close: () => void) {
     // Desde donde esté en pantalla, aunque venga de regreso.
     const current = new DOMMatrixReadOnly(getComputedStyle(sheet).transform)
       .m42;
+    const height = sheet.offsetHeight;
     sheet.setPointerCapture(event.pointerId);
     setStyle({ transition: "none" });
-    moveTo(current);
+    moveTo(current, height);
     drag.current = {
       pointerId: event.pointerId,
+      height,
       grabbedAt: event.clientY - current,
       lastY: event.clientY,
       lastTime: event.timeStamp,
@@ -85,7 +87,7 @@ export function useSheetDrag(close: () => void) {
     }
     gesture.lastY = event.clientY;
     gesture.lastTime = event.timeStamp;
-    moveTo(event.clientY - gesture.grabbedAt);
+    moveTo(event.clientY - gesture.grabbedAt, gesture.height);
   };
 
   const onPointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -98,7 +100,7 @@ export function useSheetDrag(close: () => void) {
     const isResting = event.timeStamp - gesture.lastTime > 80;
     const velocity = isResting ? 0 : gesture.velocity;
     const offset = event.clientY - gesture.grabbedAt;
-    const height = sheet.offsetHeight;
+    const { height } = gesture;
 
     const isClosing =
       event.type === "pointerup" && offset + project(velocity) > height / 2;
@@ -115,9 +117,9 @@ export function useSheetDrag(close: () => void) {
     if (isClosing) {
       // Con un gesto rápido la salida dura lo que tardaría a esa velocidad.
       const remaining = Math.max(height - offset, 0);
-      const duration = `${clamp(remaining / Math.max(velocity, 0.1), 120, 250)}ms`;
-      if (!isStill) {
-        setStyle({ transitionDuration: duration, animationDuration: duration });
+      const duration = clamp(remaining / Math.max(velocity, 0.1), 120, 250);
+      for (const { current } of [content, overlay]) {
+        current?.style.setProperty("--float-out", `${duration}ms`);
       }
       close();
     }

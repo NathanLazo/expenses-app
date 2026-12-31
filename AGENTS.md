@@ -108,11 +108,23 @@ montos bailan.
 **Espaciado.** Rejilla de 8px: usa utilidades pares (`gap-2` 8px, `gap-4` 16px,
 `gap-6` 24px, `gap-8` 32px). Evita `gap-3` / `p-3` en layout nuevo.
 
-**Movimiento.** `--motion-fast`, `--motion-base` y `--motion-slow` valen 400ms
-con easing `ease` (`--ease-brand`): son para revelados y cambios de estado de
-superficie. El feedback inmediato (hover, `:active`) se queda en 150ms con las
-curvas quint, porque a 400ms se siente lento. Todo lo que anime debe degradar
-bajo `prefers-reduced-motion`.
+**Movimiento.** Depende de la frecuencia: lo que se repite todo el día no se
+anima. Las duraciones de 400ms de `DESIGN.md` se quedaron sólo en las hojas.
+
+- Con el teclado nada se anima. `src/lib/input-mode.ts` deja en
+  `<html data-input>` con qué se maneja la app y los estilos lo leen.
+- Lo que flota (menús, popovers, tooltips, diálogos, hojas) lleva `.float`; las
+  barras y marcas que cambian de valor, `.glide`. No escribas transiciones
+  propias para eso.
+- `ease-out` para lo que entra o responde, `ease-in-out` para lo que se mueve en
+  pantalla y `ease-drawer` para hojas. Nunca `ease-in` ni `transition-all`.
+- Presionar 150ms, flotantes 150 a 200, gráficas y barras 200 a 250, hojas 400.
+- `MoneyFigure` es una cifra quieta: sigue al puntero o a lo que se escribe.
+  `RollingMoney` rueda y es sólo para el total que cambia al guardar y el precio
+  de un plan.
+- Las piedras de `ZenStones` caen en el acceso y el alta. Donde se entra todos los
+  días van con `isStill`.
+- Con `prefers-reduced-motion` queda la opacidad y se va el desplazamiento.
 
 **Modo oscuro.** Obligatorio y ya tokenizado. Cualquier cambio de color se
 verifica en ambos modos antes de darse por hecho.

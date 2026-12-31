@@ -90,6 +90,7 @@ export function ForecastPanel({
         </InfoHint>
       }
       value={isLoading ? null : pointed ? pointed.total : monthly}
+      peers={months.map(({ total }) => total)}
       stats={
         <>
           <Stat

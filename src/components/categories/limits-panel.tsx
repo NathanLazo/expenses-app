@@ -68,6 +68,7 @@ export function LimitsPanel({
         </InfoHint>
       }
       value={isLoading ? null : figure.value}
+      peers={parts.map(({ amount }) => amount)}
       note={
         <p className="text-muted-foreground text-ui tabular-nums">
           {figure.note ?? <BudgetHint hasLimits={limited.length > 0} />}

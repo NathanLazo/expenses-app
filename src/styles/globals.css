@@ -68,11 +68,9 @@
   --text-hero--line-height: 1.05;
 
   /*
-   * Curvas. `brand` es el `ease` del documento y sólo acompaña revelados de
-   * superficie. `out` es la de todo lo que entra o responde, `in-out` la de lo
-   * que se mueve en pantalla y `drawer` la de las hojas. Nunca `ease-in`.
+   * Curvas. `out` es la de todo lo que entra o responde, `in-out` la de lo que
+   * se mueve en pantalla y `drawer` la de las hojas. Nunca `ease-in`.
    */
-  --ease-brand: ease;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -135,13 +133,6 @@
 :root {
   /* 5px. Todo el resto de la escala se deriva de aquí. */
   --radius: 0.3125rem;
-
-  /* Duraciones del documento: las tres son iguales a propósito, para que
-     ninguna transición sorprenda. Se usan en revelados y cambios de estado
-     de superficie, no en hover de botones. */
-  --motion-fast: 400ms;
-  --motion-base: 400ms;
-  --motion-slow: 400ms;
 
   /* Alto del encabezado de página, compartido con lo que se ancla debajo. */
   --header-height: calc(3.25rem + env(safe-area-inset-top, 0px));
@@ -221,6 +212,13 @@
   --sidebar-accent-foreground: oklch(0.22 0.014 285);
   --sidebar-border: oklch(0.905 0.006 285);
   --sidebar-ring: oklch(0.632 0.027 285);
+}
+
+/* Con menos movimiento nada gira: late en su sitio. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --animate-spin: pulse 1.5s ease-in-out infinite;
+  }
 }
 
 .dark {
@@ -423,6 +421,39 @@
     }
   }
 
+  /* Con el teclado nada se anima: quien lo usa repite la acción todo el día. En
+     un teléfono las teclas son para escribir, no para manejar la app. */
+  @media (pointer: fine) {
+    :root[data-input="keyboard"] .float {
+      transition: none;
+      animation: none;
+    }
+  }
+
+  /* Una capa le cede el lugar a otra: la primera no se despide y el velo sigue
+     donde estaba. */
+  :root[data-input="relay"]
+    .float:is([data-state="closed"], [data-slot$="-overlay"]) {
+    transition: none;
+    animation: none;
+  }
+
+  /* Barras y marcas que se deslizan al cambiar su valor. Mientras se escribe
+     siguen a cada tecla. */
+  .glide {
+    transition:
+      transform 250ms var(--ease-in-out),
+      clip-path 250ms var(--ease-in-out),
+      opacity 150ms var(--ease-out);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition-property: opacity;
+    }
+  }
+  :root[data-input="keyboard"] .glide {
+    transition: none;
+  }
+
   @keyframes float-exit {
     to {
       visibility: visible;
@@ -452,28 +483,10 @@
   }
 
   /*
-   * Revelado de superficie con el tempo del sistema (400ms ease). Para
-   * secciones y paneles que entran, no para hover: ahí 400ms arrastra.
-   */
-  @media (prefers-reduced-motion: no-preference) {
-    .surface-enter {
-      opacity: 1;
-      translate: 0 0;
-      transition:
-        opacity var(--motion-base) var(--ease-brand),
-        translate var(--motion-base) var(--ease-brand);
-
-      @starting-style {
-        opacity: 0;
-        translate: 0 8px;
-      }
-    }
-  }
-
-  /*
    * Entrada de los mensajes del chat. `@starting-style` anima sólo el primer
    * pintado, así que los fragmentos que ya están en pantalla no re-animan
-   * cuando llega texto nuevo del stream.
+   * cuando llega texto nuevo del stream. Dentro de `data-quiet` nada entra: ya
+   * estaba ahí antes de abrir la pantalla.
    */
   @media (prefers-reduced-motion: no-preference) {
     .chat-enter {
@@ -486,6 +499,10 @@
       @starting-style {
         opacity: 0;
         translate: 0 6px;
+      }
+
+      [data-quiet] & {
+        transition: none;
       }
     }
   }
@@ -500,31 +517,19 @@
     }
   }
 
-  /* Texto de algo que está en curso: un brillo lo recorre. */
-  .text-shimmer {
+  /* Texto de algo que está en curso. */
+  .text-pulse {
     color: var(--muted-foreground);
   }
   @media (prefers-reduced-motion: no-preference) {
-    .text-shimmer {
-      color: transparent;
-      background-image: linear-gradient(
-        90deg,
-        var(--muted-foreground) 35%,
-        var(--foreground) 50%,
-        var(--muted-foreground) 65%
-      );
-      background-size: 250% 100%;
-      background-clip: text;
-      animation: text-shimmer 1.8s linear infinite;
+    .text-pulse {
+      animation: text-pulse 700ms var(--ease-in-out) infinite alternate;
     }
   }
 
-  @keyframes text-shimmer {
-    from {
-      background-position: 100% 0;
-    }
+  @keyframes text-pulse {
     to {
-      background-position: 0% 0;
+      opacity: 0.5;
     }
   }
 }

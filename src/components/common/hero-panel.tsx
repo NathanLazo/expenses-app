@@ -1,4 +1,4 @@
-import { MoneyFigure } from "~/components/common/money";
+import { RollingMoney } from "~/components/common/money";
 import { Skeleton } from "~/components/ui/skeleton";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { cn } from "~/lib/utils";
@@ -16,6 +16,8 @@ type HeroPanelProps = {
   control?: React.ReactNode;
   /** `null` mientras carga. */
   value: number | null;
+  /** Las demás cifras que puede tomar al recorrer la gráfica. */
+  peers?: number[];
   note?: React.ReactNode;
   /** Gráfica y leyenda. */
   children: React.ReactNode;
@@ -35,6 +37,7 @@ export function HeroPanel({
   hint,
   control,
   value,
+  peers = [],
   note,
   children,
   stats,
@@ -42,6 +45,12 @@ export function HeroPanel({
 }: HeroPanelProps) {
   const { formatAmount } = useAppSettings();
   const isLoading = value === null;
+  // El tamaño sale de la cifra más larga: al recorrer la gráfica no cambia.
+  const all = [value ?? 0, ...peers];
+  const longest = Math.max(
+    formatAmount(Math.max(...all)).length,
+    formatAmount(Math.min(...all)).length,
+  );
 
   return (
     <section
@@ -70,10 +79,12 @@ export function HeroPanel({
                 className="text-hero -ml-0.5 font-medium tracking-tight"
                 // Diez cifras no caben en un teléfono angosto: se achican.
                 style={{
-                  fontSize: `min(var(--text-hero), (100cqi - 2.25rem) / ${formatAmount(value).length * FIGURE_CHAR})`,
+                  fontSize: `min(var(--text-hero), (100cqi - 2.25rem) / ${longest * FIGURE_CHAR})`,
                 }}
               >
-                <MoneyFigure value={value} />
+                {/* La misma cifra con otro valor rueda. La de otro mes o la de un
+                    punto de la gráfica es otra: se cambia de golpe. */}
+                <RollingMoney key={title} value={value} />
               </p>
             )}
           </div>

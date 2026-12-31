@@ -37,11 +37,7 @@ function safeCurrency(currency: string) {
 export const moneyDigits = (amount: number, currency: string) =>
   currency === "COP" && Number.isInteger(amount) ? 0 : 2;
 
-/** Formatea un monto con el símbolo y separadores de la moneda configurada. */
-export function formatCurrency(
-  amount: number,
-  currency: string = DEFAULT_CURRENCY,
-) {
+function currencyFormat(amount: number, currency: string) {
   const code = safeCurrency(currency);
   const digits = moneyDigits(amount, code);
   return new Intl.NumberFormat(localeFor(code), {
@@ -49,8 +45,18 @@ export function formatCurrency(
     currency: code,
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
-  }).format(amount);
+  });
 }
+
+/** Formatea un monto con el símbolo y separadores de la moneda configurada. */
+export const formatCurrency = (
+  amount: number,
+  currency: string = DEFAULT_CURRENCY,
+) => currencyFormat(amount, currency).format(amount);
+
+/** El mismo texto en partes, para dar otro peso a los decimales. */
+export const currencyParts = (amount: number, currency: string) =>
+  currencyFormat(amount, currency).formatToParts(amount);
 
 /** Versión compacta para ejes de gráficas y espacios estrechos ($1.2k). */
 export function formatCompactCurrency(

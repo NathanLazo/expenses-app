@@ -1,7 +1,7 @@
 "use client";
 
 import { scaleLinear } from "d3-scale";
-import type { Transition } from "motion/react";
+import { type Transition, useReducedMotion } from "motion/react";
 import { useEffect } from "react";
 
 import {
@@ -45,18 +45,28 @@ export function chartMargin(
   };
 }
 
-const REVEAL_MS = 600;
-
-/** Entra de izquierda a derecha una sola vez. Con `--ease-out` los datos están a
- *  la vista casi desde el primer cuadro. */
-export const REVEAL_PROPS = {
-  animationDuration: REVEAL_MS,
+/** Entrar y pasar de unos datos a otros tarda lo mismo, con `--ease-out`. */
+const MOTION_MS = 200;
+const MOTION_PROPS = {
+  animationDuration: MOTION_MS,
+  yDomainTweenDuration: MOTION_MS,
   enterTransition: {
     type: "tween",
-    duration: REVEAL_MS / 1000,
+    duration: MOTION_MS / 1000,
     ease: [0.23, 1, 0.32, 1],
-  },
-} satisfies { animationDuration: number; enterTransition: Transition };
+  } satisfies Transition,
+};
+
+/** Para una gráfica que responde a cada tecla. */
+export const STILL_PROPS = {
+  animationDuration: 0,
+  yDomainTween: false,
+  yDomainTweenDuration: 0,
+};
+
+/** Las barras de bklit crecen aunque se haya pedido menos movimiento. */
+export const useChartMotion = () =>
+  useReducedMotion() ? STILL_PROPS : MOTION_PROPS;
 
 /** Punta redondeada sobre una base recta; al señalar una, las demás se apagan. */
 export const BAR_PROPS = {
@@ -76,9 +86,6 @@ export const SOFT_DITHER = {
   tint: 0.14,
 } as const;
 
-export const DATE_PILL_CLASS =
-  "rounded-sm bg-foreground px-2 py-0.5 text-xs text-background shadow-none dark:bg-foreground dark:text-background";
-
 /**
  * Cursor sin recuadro: la lectura sale en la leyenda y en la cifra grande, que
  * ya están a la vista y no tapan la gráfica ni quedan debajo del dedo.
@@ -88,7 +95,11 @@ export function ChartCursor(props: ChartTooltipProps) {
     <ChartTooltip
       content={() => null}
       panelStyle={{ display: "none" }}
-      datePillClassName={DATE_PILL_CLASS}
+      datePill={({ label }) => (
+        <div className="bg-foreground text-background rounded-sm px-2 py-0.5 text-xs whitespace-nowrap">
+          {label}
+        </div>
+      )}
       dotSize={4}
       indicatorFadeEdges="none"
       {...props}

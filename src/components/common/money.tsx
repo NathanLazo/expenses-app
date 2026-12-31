@@ -3,26 +3,49 @@
 import NumberFlow from "@number-flow/react";
 
 import { useAppSettings } from "~/hooks/use-app-settings";
-import { localeFor, moneyDigits } from "~/lib/format";
+import { currencyParts, localeFor, moneyDigits } from "~/lib/format";
+import { isKeyboardDriven } from "~/lib/input-mode";
 import { cn } from "~/lib/utils";
 
 /** `--ease-out`: el componente anima con WAAPI y no resuelve variables. */
 const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
 
-type MoneyProps = {
-  value: number;
-  /** Sólo si no es la del espacio, como el precio del plan. */
-  currency?: string;
-  className?: string;
-};
+/**
+ * Importe con los centavos en segundo plano: en una cifra grande lo que se lee
+ * son los enteros.
+ */
+export function MoneyFigure({ value }: { value: number }) {
+  const { currency } = useAppSettings();
 
-/** Cifra que rueda al cambiar. Sólo para valores que se mueven frente a la
- *  persona; en filas y tablas basta `formatAmount`. */
+  return (
+    <span className="tabular-nums">
+      {currencyParts(value, currency).map(({ type, value: text }, index) =>
+        type === "decimal" || type === "fraction" ? (
+          <span key={index} className="text-muted-foreground">
+            {text}
+          </span>
+        ) : (
+          text
+        ),
+      )}
+    </span>
+  );
+}
+
+/**
+ * La misma cifra, que rueda al cambiar. Sólo para un cambio que vale la pena ver
+ * pasar: el total después de guardar, o el precio al elegir otro plan.
+ */
 export function RollingMoney({
   value,
   currency: ownCurrency,
   className,
-}: MoneyProps) {
+}: {
+  value: number;
+  /** Sólo si no es la del espacio, como el precio del plan. */
+  currency?: string;
+  className?: string;
+}) {
   const settings = useAppSettings();
   const currency = ownCurrency ?? settings.currency;
   // El precio del plan puede venir en una moneda sin decimales.
@@ -38,23 +61,11 @@ export function RollingMoney({
         minimumFractionDigits: digits,
         maximumFractionDigits: digits,
       }}
+      animated={!isKeyboardDriven()}
       transformTiming={{ duration: 300, easing: EASE_OUT }}
       opacityTiming={{ duration: 200, easing: EASE_OUT }}
-      className={cn("[--number-flow-mask-height:0.15em]", className)}
-    />
-  );
-}
-
-/**
- * Importe con los centavos en segundo plano: en una cifra grande lo que se lee
- * son los enteros.
- */
-export function MoneyFigure({ className, ...props }: MoneyProps) {
-  return (
-    <RollingMoney
-      {...props}
       className={cn(
-        "[&::part(decimal)]:text-muted-foreground [&::part(fraction)]:text-muted-foreground",
+        "[&::part(decimal)]:text-muted-foreground [&::part(fraction)]:text-muted-foreground tabular-nums [--number-flow-mask-height:0.15em]",
         className,
       )}
     />

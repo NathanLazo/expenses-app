@@ -62,8 +62,10 @@ export function springOptionsFromTransition(
  * y-domain tween (`DEFAULT_Y_DOMAIN_TWEEN_MS`, `LINE_LOADING_PULSE_EASE`),
  * repeated here so polar charts can use them without the cartesian context.
  */
-export const DATA_MORPH_DURATION_MS = 500;
-export const DATA_MORPH_EASE = [0.85, 0, 0.15, 1] as const;
+export const DATA_MORPH_DURATION_MS = 200;
+// Zen Expenses: a strong ease-out, so new data is on its way from frame one
+// (upstream: 500ms, slow at both ends).
+export const DATA_MORPH_EASE = [0.23, 1, 0.32, 1] as const;
 
 /**
  * Transition for a data-change morph (bars, markers, slices): the same

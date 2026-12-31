@@ -31,6 +31,7 @@ import {
 import { useWorkspaceActions } from "~/components/workspace/use-workspace-actions";
 import { WorkspaceMark } from "~/components/workspace/workspace-mark";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
+import { setInputMode } from "~/lib/input-mode";
 import { isActiveRoute, MORE_ITEMS, TAB_ITEMS } from "~/lib/navigation";
 import { THEMES } from "~/lib/themes";
 import { cn } from "~/lib/utils";
@@ -138,6 +139,7 @@ function MoreSheet() {
               type="button"
               className={ROW_CLASS}
               onClick={() => {
+                setInputMode("relay");
                 close();
                 openMenu();
               }}

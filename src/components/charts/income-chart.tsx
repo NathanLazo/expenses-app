@@ -13,9 +13,9 @@ import {
   chartMargin,
   ColumnBands,
   GRID_PROPS,
-  REVEAL_PROPS,
   SOFT_DITHER,
   STACKED_BAR_PROPS,
+  useChartMotion,
 } from "~/components/charts/chart-kit";
 import { useAppSettings } from "~/hooks/use-app-settings";
 import { MONTH_NAMES } from "~/lib/format";
@@ -48,6 +48,7 @@ export default function IncomeChart({
   className,
 }: IncomeChartProps) {
   const { formatAmount, formatCompactAmount } = useAppSettings();
+  const motion = useChartMotion();
   const [active, setActive] = useState<number | null>(null);
 
   const rows = useMemo(
@@ -94,7 +95,7 @@ export default function IncomeChart({
           rowLabel: "Periodo",
           formatValue: formatAmount,
         }}
-        {...REVEAL_PROPS}
+        {...motion}
       >
         <Grid
           {...GRID_PROPS}

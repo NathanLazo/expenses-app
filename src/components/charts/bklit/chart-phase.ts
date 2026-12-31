@@ -22,7 +22,8 @@ export type ChartPhase =
 export const DEFAULT_CHART_STATUS: ChartStatus = "ready";
 
 /** Default Y-domain tween when transitioning loading ↔ ready (ms). */
-export const DEFAULT_Y_DOMAIN_TWEEN_MS = 500;
+// Zen Expenses: 500 upstream.
+export const DEFAULT_Y_DOMAIN_TWEEN_MS = 200;
 
 /** Relative domain delta below which Y tween may be skipped (see plan). */
 export const Y_DOMAIN_TWEEN_SKIP_THRESHOLD = 0.02;

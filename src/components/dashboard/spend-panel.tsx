@@ -141,6 +141,7 @@ export function SpendPanel({
         </InfoHint>
       }
       value={overview ? shown : null}
+      peers={[highest]}
       note={
         <Delta
           current={shown}

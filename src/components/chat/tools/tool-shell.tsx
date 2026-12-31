@@ -28,7 +28,7 @@ export function StatusLine({
   return (
     <p className="chat-enter text-muted-foreground text-ui flex min-h-6 items-center gap-2">
       <Icon aria-hidden className="size-4 shrink-0" />
-      <span className={cn(isRunning && "text-shimmer")}>{children}</span>
+      <span className={cn(isRunning && "text-pulse")}>{children}</span>
     </p>
   );
 }
@@ -208,10 +208,7 @@ function Outcome({
     case "running":
       return (
         <p className="text-muted-foreground flex items-center gap-2">
-          <Loader2
-            aria-hidden
-            className="size-4 shrink-0 animate-spin motion-reduce:animate-none"
-          />
+          <Loader2 aria-hidden className="size-4 shrink-0 animate-spin" />
           {copy.running}
         </p>
       );

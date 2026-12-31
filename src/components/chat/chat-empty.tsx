@@ -17,7 +17,7 @@ export function Greeting({ className }: { className?: string }) {
     <div className={cn("chat-enter text-center", className)}>
       {/* En una pantalla baja, lo que importa es poder escribir. */}
       <div className="mx-auto hidden h-44 w-72 max-w-full [mask-image:radial-gradient(closest-side,black_60%,transparent)] [@media(min-height:42rem)]:block">
-        <ZenStones count={3} />
+        <ZenStones count={3} isStill />
       </div>
       <h2 className="text-figure md:text-heading font-medium text-balance md:leading-10">
         ¿Qué registramos hoy?
