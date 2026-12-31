@@ -249,7 +249,7 @@
 @layer base {
   html {
     /* Lo que recibe el foco no debe quedar debajo del encabezado fijo. */
-    scroll-padding-top: calc(var(--header-height) + 1rem);
+    scroll-padding-top: var(--page-top);
     scroll-padding-bottom: 5rem;
   }
   * {
@@ -271,6 +271,34 @@
     background-color: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
+  }
+}
+
+@layer base {
+  :root {
+    /* Lo que ocupa la barra inferior del teléfono. */
+    --tab-bar-height: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px));
+    /* Donde empieza lo legible: el encabezado fijo y un respiro. */
+    --page-top: calc(var(--header-height) + 1rem);
+  }
+  @media (width >= 48rem) {
+    :root {
+      --tab-bar-height: 0px;
+      /* En escritorio el marco baja el encabezado 0.5rem. */
+      --page-top: calc(var(--header-height) + 1.5rem);
+    }
+  }
+
+  /* Con el teclado abierto cada renglón cuenta: al escribir en el chat la barra
+     se quita y el campo queda pegado al teclado. */
+  @media (pointer: coarse) {
+    :root:has(#chat-input:focus) {
+      --tab-bar-height: 0px;
+
+      .tab-bar {
+        display: none;
+      }
+    }
   }
 }
 
@@ -376,27 +404,41 @@
     }
   }
 
-  @keyframes chat-thinking-dot {
-    0%,
-    70%,
-    100% {
-      opacity: 0.2;
-      translate: 0 0;
-    }
-    35% {
-      opacity: 1;
-      translate: 0 -2px;
+  /* Cambio de contenido en el mismo sitio: sólo opacidad, sin desplazarse. */
+  .fade-enter {
+    opacity: 1;
+    transition: opacity 150ms var(--ease-out);
+
+    @starting-style {
+      opacity: 0;
     }
   }
 
-  .chat-thinking-dot {
-    animation: chat-thinking-dot 1.3s var(--ease-in-out) infinite;
+  /* Texto de algo que está en curso: un brillo lo recorre. */
+  .text-shimmer {
+    color: var(--muted-foreground);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .text-shimmer {
+      color: transparent;
+      background-image: linear-gradient(
+        90deg,
+        var(--muted-foreground) 35%,
+        var(--foreground) 50%,
+        var(--muted-foreground) 65%
+      );
+      background-size: 250% 100%;
+      background-clip: text;
+      animation: text-shimmer 1.8s linear infinite;
+    }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .chat-thinking-dot {
-      animation: none;
-      opacity: 0.55;
+  @keyframes text-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0% 0;
     }
   }
 }

@@ -135,6 +135,22 @@ export const useIncomes = createTRPCRouter({
       ),
     ),
 
+  getOne: ledgerProcedure
+    .input(z.object({ id: z.string() }))
+    .query(({ input, ctx }) =>
+      respond(
+        { ok: "Ingreso", error: "No se pudo leer el ingreso" },
+        async () => {
+          const income = await ctx.db.income.findFirst({
+            where: { id: input.id, workspaceId: ctx.viewer.workspaceId },
+            include: incomeInclude,
+          });
+          if (!income) throw notFound("Ese ingreso ya no existe");
+          return income;
+        },
+      ),
+    ),
+
   /** Los proyectos más recientes, para volver a escribirlos igual. */
   getProjects: ledgerProcedure.query(({ ctx }) =>
     respond(

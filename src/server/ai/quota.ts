@@ -13,12 +13,20 @@ const quotaDay = ({ workspaceId, timeZone }: Quota) => ({
   day: civilToUtc(civilToday(timeZone)),
 });
 
+/** Una propuesta hecha dentro del límite se puede confirmar aunque su respuesta
+ *  ya no quepa. Acotado, para que no sirva de atajo. */
+const CONFIRMATION_MARGIN = 20;
+
 /**
  * Cuenta una respuesta del asistente y dice si cabe en el día. Suma y lee en la
  * misma operación, así que dos mensajes simultáneos no pueden pasar con el
  * mismo cupo.
  */
-export async function takeTurn(db: PrismaClient, viewer: Quota) {
+export async function takeTurn(
+  db: PrismaClient,
+  viewer: Quota,
+  { isConfirmation = false } = {},
+) {
   const today = quotaDay(viewer);
   const { messages } = await db.aiUsage.upsert({
     where: { workspaceId_day: today },
@@ -26,7 +34,9 @@ export async function takeTurn(db: PrismaClient, viewer: Quota) {
     update: { messages: { increment: 1 } },
     select: { messages: true },
   });
-  return messages <= AI_TURNS_PER_DAY;
+  return (
+    messages <= AI_TURNS_PER_DAY + (isConfirmation ? CONFIRMATION_MARGIN : 0)
+  );
 }
 
 /** Respuestas de hoy. Los intentos rechazados también se cuentan, pero no se

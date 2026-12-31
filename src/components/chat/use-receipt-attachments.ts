@@ -1,7 +1,7 @@
 "use client";
 
 import { upload } from "@vercel/blob/client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { useDiscardReceipt } from "~/components/expenses/receipt-field";
@@ -18,17 +18,17 @@ export type ChatAttachment = {
   /** objectURL local: se ve al instante, sin esperar a que suba. */
   previewUrl: string;
   status: "uploading" | "ready" | "error";
+  /** De 0 a 100. */
   progress: number;
-  /** URL que se manda al modelo. Null mientras sube o si falló. */
+  /** URL que se manda al modelo. `null` mientras sube o si falló. */
   url: string | null;
   mediaType: string;
-  /**
-   * True sólo cuando la foto quedó en Blob con una URL pública. Si el store no
-   * está configurado seguimos adelante con un data URL: el modelo puede leer el
-   * ticket, pero esa foto no se puede guardar en el gasto.
-   */
+  /** La foto está en el store, no en un data URL: se puede guardar con el
+   *  gasto, y si no se usa hay que soltarla. */
   isPersisted: boolean;
 };
+
+export const MAX_ATTACHMENTS = 5;
 
 function readAsDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
@@ -41,149 +41,151 @@ function readAsDataUrl(file: File) {
 }
 
 /**
- * Prepara las fotos de tickets que se mandan en el chat: comprime, sube a Blob
- * y expone el progreso. Reutiliza exactamente la misma ruta de subida que el
- * formulario de gastos, así que una foto adjuntada aquí se puede guardar tal
- * cual en el gasto que cree el asistente.
+ * Fotos que se van a mandar en el chat: comprime, sube al mismo store que el
+ * formulario de gastos y expone el progreso. Así el asistente puede guardar la
+ * foto tal cual en el gasto que proponga.
  */
 export function useReceiptAttachments() {
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const discardReceipt = useDiscardReceipt();
   const { workspace } = useWorkspace();
-  const folder = receiptPrefix(workspace.id);
 
-  // Los objectURL se revocan al desmontar; guardarlos en un ref evita que el
-  // efecto dependa de la lista y los revoque en cada render.
-  const previewUrls = useRef(new Set<string>());
+  // Copia al día para lo que termina después: una subida puede acabar cuando la
+  // foto ya se quitó o la persona ya cambió de pantalla.
+  const current = useRef<ChatAttachment[]>([]);
+  const commit = (next: ChatAttachment[]) => {
+    current.current = next;
+    setAttachments(next);
+  };
 
+  const discard = useRef(discardReceipt);
   useEffect(() => {
-    const urls = previewUrls.current;
-    return () => {
-      for (const url of urls) URL.revokeObjectURL(url);
-    };
-  }, []);
+    discard.current = discardReceipt;
+  });
 
-  const update = useCallback(
-    (id: string, patch: Partial<ChatAttachment>) => {
-      setAttachments((current) =>
-        current.map((item) => (item.id === id ? { ...item, ...patch } : item)),
-      );
+  /** Suelta lo que ya no se va a mandar. */
+  const release = (attachment: ChatAttachment) => {
+    URL.revokeObjectURL(attachment.previewUrl);
+    if (attachment.isPersisted) discard.current(attachment.url);
+  };
+
+  const latestRelease = useRef(release);
+  useEffect(
+    () => () => {
+      current.current.forEach(latestRelease.current);
+      current.current = [];
     },
     [],
   );
 
-  const addFiles = useCallback(
-    async (files: File[]) => {
-      for (const file of files) {
-        if (!ACCEPTED_RECEIPT_TYPES.includes(file.type)) {
-          toast.error("Formato no admitido", {
-            description: "Usa una foto JPG, PNG, WEBP o HEIC.",
-          });
-          continue;
-        }
+  /** `false` si la foto ya no está. */
+  const patch = (id: string, change: Partial<ChatAttachment>) => {
+    if (!current.current.some((item) => item.id === id)) return false;
+    commit(
+      current.current.map((item) =>
+        item.id === id ? { ...item, ...change } : item,
+      ),
+    );
+    return true;
+  };
 
-        const id = crypto.randomUUID();
-        const previewUrl = URL.createObjectURL(file);
-        previewUrls.current.add(previewUrl);
-
-        setAttachments((current) => [
-          ...current,
-          {
-            id,
-            previewUrl,
-            status: "uploading",
-            progress: 0,
-            url: null,
-            mediaType: file.type,
-            isPersisted: false,
-          },
-        ]);
-
-        try {
-          const optimized = await compressReceiptImage(file);
-
-          if (optimized.size > MAX_RECEIPT_BYTES) {
-            toast.error("La foto pesa demasiado", {
-              description: "Intenta con una imagen de menor resolución.",
-            });
-            update(id, { status: "error", progress: 0 });
-            continue;
-          }
-
-          try {
-            const blob = await upload(`${folder}${optimized.name}`, optimized, {
-              access: "public",
-              handleUploadUrl: "/api/receipts/upload",
-              contentType: optimized.type,
-              onUploadProgress: ({ percentage }) =>
-                update(id, { progress: percentage }),
-            });
-
-            update(id, {
-              status: "ready",
-              progress: 100,
-              url: blob.url,
-              mediaType: optimized.type,
-              isPersisted: true,
-            });
-          } catch (uploadError) {
-            // Sin store de Blob el chat sigue siendo útil: el modelo lee la foto
-            // desde un data URL aunque después no la pueda adjuntar al gasto.
-            console.error(uploadError);
-            update(id, {
-              status: "ready",
-              progress: 100,
-              url: await readAsDataUrl(optimized),
-              mediaType: optimized.type,
-              isPersisted: false,
-            });
-          }
-        } catch (error) {
-          console.error(error);
-          update(id, { status: "error", progress: 0 });
-          toast.error("No se pudo preparar la foto", {
-            description: "Revisa tu conexión e inténtalo de nuevo.",
-          });
-        }
-      }
-    },
-    [folder, update],
-  );
-
-  const remove = useCallback(
-    (id: string) => {
-      setAttachments((current) => {
-        const target = current.find((item) => item.id === id);
-
-        if (target) {
-          URL.revokeObjectURL(target.previewUrl);
-          previewUrls.current.delete(target.previewUrl);
-          // Si ya estaba en Blob y nadie la usó, se suelta para no dejar basura.
-          if (target.isPersisted && target.url) discardReceipt(target.url);
-        }
-
-        return current.filter((item) => item.id !== id);
+  const send = async (id: string, file: File) => {
+    const photo = await compressReceiptImage(file);
+    if (photo.size > MAX_RECEIPT_BYTES) {
+      patch(id, { status: "error" });
+      toast.error("La foto pesa demasiado", {
+        description: "Intenta con una imagen de menor resolución.",
       });
-    },
-    [discardReceipt],
-  );
+      return;
+    }
 
-  /** Se llama al enviar: las fotos ya viajan dentro del mensaje. */
-  const clear = useCallback(() => {
-    setAttachments((current) => {
-      for (const item of current) {
-        URL.revokeObjectURL(item.previewUrl);
-        previewUrls.current.delete(item.previewUrl);
-      }
-      return [];
-    });
-  }, []);
+    try {
+      const { url } = await upload(
+        `${receiptPrefix(workspace.id)}${photo.name}`,
+        photo,
+        {
+          access: "public",
+          handleUploadUrl: "/api/receipts/upload",
+          contentType: photo.type,
+          onUploadProgress: ({ percentage }) =>
+            patch(id, { progress: percentage }),
+        },
+      );
+      const isKept = patch(id, {
+        status: "ready",
+        url,
+        mediaType: photo.type,
+        isPersisted: true,
+      });
+      if (!isKept) discard.current(url);
+    } catch (error) {
+      // Sin store el modelo puede leer la foto igual, aunque después no se
+      // pueda guardar con el gasto.
+      console.error(error);
+      patch(id, {
+        status: "ready",
+        url: await readAsDataUrl(photo),
+        mediaType: photo.type,
+      });
+    }
+  };
+
+  const add = (files: File[]) => {
+    const photos = files.filter(({ type }) =>
+      ACCEPTED_RECEIPT_TYPES.includes(type),
+    );
+    if (photos.length < files.length) {
+      toast.error("Ese archivo no se puede leer", {
+        id: "chat-adjuntos",
+        description: "Usa una foto JPG, PNG, WEBP o HEIC.",
+      });
+    }
+
+    const room = MAX_ATTACHMENTS - current.current.length;
+    if (photos.length > room) {
+      toast.error(`Hasta ${MAX_ATTACHMENTS} fotos por mensaje`, {
+        id: "chat-adjuntos",
+      });
+    }
+
+    for (const file of photos.slice(0, room)) {
+      const id = crypto.randomUUID();
+      commit([
+        ...current.current,
+        {
+          id,
+          previewUrl: URL.createObjectURL(file),
+          status: "uploading",
+          progress: 0,
+          url: null,
+          mediaType: file.type,
+          isPersisted: false,
+        },
+      ]);
+      send(id, file).catch((error: unknown) => {
+        console.error(error);
+        patch(id, { status: "error" });
+      });
+    }
+  };
 
   return {
     attachments,
-    addFiles,
-    remove,
-    clear,
-    isUploading: attachments.some((item) => item.status === "uploading"),
+    isUploading: attachments.some(({ status }) => status === "uploading"),
+    add,
+    remove: (id: string) => {
+      const target = current.current.find((item) => item.id === id);
+      if (target) release(target);
+      commit(current.current.filter((item) => item.id !== id));
+    },
+    /** Entrega las fotos listas: ya viajan con el mensaje. */
+    take: () => {
+      const taken = current.current;
+      taken.forEach(({ previewUrl }) => URL.revokeObjectURL(previewUrl));
+      commit([]);
+      return taken.flatMap(({ url, mediaType }) =>
+        url ? [{ type: "file" as const, url, mediaType }] : [],
+      );
+    },
   };
 }

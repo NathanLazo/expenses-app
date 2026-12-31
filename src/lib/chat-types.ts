@@ -11,18 +11,3 @@ export type ChatTools = InferUITools<ReturnType<typeof createChatTools>>;
 export type ChatUIMessage = UIMessage<never, UIDataTypes, ChatTools>;
 
 export type ChatMessagePart = ChatUIMessage["parts"][number];
-
-/** Gasto tal como lo devuelven las tools de crear y editar. */
-export type ChatExpense = {
-  id: string;
-  amount: number;
-  description: string | null;
-  date: string;
-  image?: string | null;
-  category: {
-    id: string;
-    name: string;
-    icon: string;
-    color: string;
-  };
-};

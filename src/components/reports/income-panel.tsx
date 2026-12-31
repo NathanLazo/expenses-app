@@ -3,8 +3,7 @@
 import { Users } from "lucide-react";
 import Link from "next/link";
 
-import { Bullet } from "~/components/charts/bullet";
-import { CategoryIcon } from "~/components/common/category-icon";
+import { BarRow } from "~/components/charts/bar-row";
 import { EmptyState } from "~/components/common/empty-state";
 import { InfoHint } from "~/components/common/info-hint";
 import { Panel } from "~/components/common/panel";
@@ -79,36 +78,18 @@ export function IncomePanel({
         />
       ) : (
         <ul>
-          {clients.map(({ clientId, count, net, share, ...client }) => {
-            const { name, icon, color } = clientLook(client);
-            return (
-              <li key={clientId ?? NO_CLIENT}>
-                <Link
-                  href={`/income?cliente=${clientId ?? NO_CLIENT}`}
-                  className="hover:bg-accent/50 focus-visible:ring-ring/50 grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-4 py-2 transition-colors duration-150 outline-none focus-visible:ring-[3px] focus-visible:ring-inset"
-                >
-                  <CategoryIcon icon={icon} color={color} size="sm" />
-                  <span className="min-w-0 space-y-1.5">
-                    <span className="text-ui block truncate font-medium">
-                      {name}
-                      <span className="text-muted-foreground font-normal">
-                        {count === 1 ? " 1 ingreso" : ` ${count} ingresos`}
-                      </span>
-                    </span>
-                    <Bullet value={net} scale={scale} color={color} />
-                  </span>
-                  <span className="text-right tabular-nums">
-                    <span className="text-ui block font-medium">
-                      {formatAmount(net)}
-                    </span>
-                    <span className="text-muted-foreground block text-xs">
-                      {formatPercent(share)}
-                    </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
+          {clients.map(({ clientId, count, net, share, ...client }) => (
+            <BarRow
+              key={clientId ?? NO_CLIENT}
+              {...clientLook(client)}
+              detail={count === 1 ? "1 ingreso" : `${count} ingresos`}
+              value={net}
+              scale={scale}
+              amount={formatAmount(net)}
+              note={formatPercent(share)}
+              href={`/income?cliente=${clientId ?? NO_CLIENT}`}
+            />
+          ))}
         </ul>
       )}
     </Panel>

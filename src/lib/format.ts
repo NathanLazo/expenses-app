@@ -114,7 +114,7 @@ export function formatLongRange(startsOn: CivilDate, endsOn: CivilDate) {
 }
 
 export function formatPercent(value: number) {
-  return `${value.toFixed(value < 10 ? 1 : 0)}%`;
+  return `${Number(value.toFixed(value < 10 ? 1 : 0))}%`;
 }
 
 export const MONTH_NAMES = [

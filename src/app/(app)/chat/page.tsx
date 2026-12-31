@@ -1,5 +1,5 @@
-import { ExpenseChat } from "~/components/chat/expense-chat";
+import { ChatView } from "~/components/chat/chat-view";
 
 export default function ChatPage() {
-  return <ExpenseChat />;
+  return <ChatView />;
 }

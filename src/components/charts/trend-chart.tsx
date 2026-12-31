@@ -20,8 +20,14 @@ import type { TrendPoint } from "~/lib/api-types";
 import { MONTH_NAMES } from "~/lib/format";
 import { cn } from "~/lib/utils";
 
+/** Lo que se dibuja de cada ciclo. */
+export type TrendColumn = Pick<TrendPoint, "month" | "label" | "isPartial"> & {
+  income: { net: number };
+  expenses: { total: number };
+};
+
 type TrendChartProps = {
-  cycles: TrendPoint[];
+  cycles: TrendColumn[];
   /** Gasto promedio, como línea de referencia. */
   average: number | null;
   isLoading: boolean;

@@ -6,16 +6,17 @@ import { z } from "zod";
 import { IncomeKind, PaymentMethod, RecurrenceUnit } from "@prisma/client";
 
 import {
-  getIncomeTotals,
-  INCOME_KIND_LABELS,
-  PAYMENT_METHOD_LABELS,
-} from "~/lib/income";
+  toChatCategory,
+  toChatExpense,
+  toChatIncome,
+} from "~/lib/chat-movements";
 import {
   civilDayStart,
   civilToNoonUtc,
   civilToday,
   isCivilDate,
 } from "~/lib/civil-date";
+import { includesWords } from "~/lib/search-match";
 import type { createCaller } from "~/server/api/root";
 
 type Caller = ReturnType<typeof createCaller>;
@@ -31,13 +32,6 @@ const periodRange = {
   to: dateInput.optional().describe("Fin del rango (exclusive)."),
 };
 
-type CategoryOption = {
-  id: string;
-  name: string;
-  icon: string;
-  color: string;
-};
-
 /**
  * El modelo puede alucinar un id: en vez de fallar con un error de base de
  * datos, devolvemos la lista válida para que reintente en el mismo turno.
@@ -47,68 +41,9 @@ async function findCategory(caller: Caller, categoryId: string) {
   const categories = response.result ?? [];
   const match = categories.find((category) => category.id === categoryId);
 
-  if (match) {
-    return {
-      category: {
-        id: match.id,
-        name: match.name,
-        icon: match.icon,
-        color: match.color,
-      } satisfies CategoryOption,
-      available: null,
-    };
-  }
-
-  return {
-    category: null,
-    available: categories.map((category) => ({
-      id: category.id,
-      name: category.name,
-      icon: category.icon,
-      color: category.color,
-    })),
-  };
-}
-
-/** Forma con la que el chat muestra un ingreso, con el neto ya calculado. */
-function toChatIncome(
-  income: {
-    id: string;
-    amount: number;
-    iva: number | null;
-    isr: number | null;
-    description: string | null;
-    image: string | null;
-    date: Date;
-    kind: IncomeKind;
-    project: string | null;
-    paymentMethod: PaymentMethod | null;
-    clientId: string | null;
-    client?: { name: string } | null;
-  },
-  timeZone: string | null,
-) {
-  return {
-    id: income.id,
-    amount: income.amount,
-    iva: income.iva,
-    isr: income.isr,
-    net: getIncomeTotals(income).net,
-    description: income.description,
-    image: income.image,
-    date: civilToday(timeZone, income.date),
-    kind: income.kind,
-    // La etiqueta va resuelta para que el modelo no tenga que traducir el enum
-    // ni se invente su propia versión en español.
-    kindLabel: INCOME_KIND_LABELS[income.kind],
-    project: income.project,
-    paymentMethod: income.paymentMethod,
-    paymentMethodLabel: income.paymentMethod
-      ? PAYMENT_METHOD_LABELS[income.paymentMethod]
-      : null,
-    clientId: income.clientId,
-    clientName: income.client?.name ?? null,
-  };
+  return match
+    ? { category: toChatCategory(match), available: null }
+    : { category: null, available: categories.map(toChatCategory) };
 }
 
 /**
@@ -137,7 +72,7 @@ export function createChatTools({
   return {
     listCategories: tool({
       description:
-        "Lista las categorías con su presupuesto y lo gastado en el periodo. Úsala si necesitas ids frescos o el usuario pregunta por sus categorías.",
+        "Lista las categorías con su límite y lo gastado en el periodo. Úsala si necesitas ids frescos o el usuario pregunta por sus categorías.",
       inputSchema: z.object({}),
       execute: async () => {
         const response = await caller.useCategories.getAll();
@@ -148,7 +83,7 @@ export function createChatTools({
             name: category.name,
             icon: category.icon,
             color: category.color,
-            budget: category.budget,
+            limit: category.budget,
             spentThisPeriod: category.spent,
             expenseCount: category._count.expenses,
           })),
@@ -158,7 +93,7 @@ export function createChatTools({
 
     getPeriodSummary: tool({
       description:
-        "Totales del periodo: lo gastado con su desglose por categoría, lo cobrado con su IVA e ISR, y el balance entre ambos. Sin rango usa el ciclo vigente.",
+        "Totales del periodo: lo gastado con su desglose por categoría y sus límites, lo cobrado con su IVA e ISR, y el balance entre ambos. Sin rango usa el ciclo vigente.",
       inputSchema: z.object(periodRange),
       execute: async (input) => {
         const range = resolveRange(input);
@@ -178,6 +113,8 @@ export function createChatTools({
 
         return {
           ok: true as const,
+          from: toDay(response.result.from),
+          to: toDay(response.result.to),
           totalSpent: response.result.totalSpent,
           expenseCount: response.result.expenseCount,
           income: {
@@ -195,7 +132,7 @@ export function createChatTools({
               name: stat.category.name,
               icon: stat.category.icon,
               color: stat.category.color,
-              budget: stat.category.budget,
+              limit: stat.category.budget,
               total: stat.total,
               count: stat.count,
             }))
@@ -224,34 +161,18 @@ export function createChatTools({
           categoryId,
         });
 
-        const query = search?.trim().toLowerCase();
-        const expenses = (response.result ?? []).filter((expense) => {
-          if (!query) return true;
-          // Con `??` un gasto que sí tiene descripción nunca llegaba a comparar
-          // el nombre de la categoría: buscar "comida" no encontraba nada.
-          const matchesDescription =
-            expense.description?.toLowerCase().includes(query) === true;
-          const matchesCategory = expense.category.name
-            .toLowerCase()
-            .includes(query);
-          return matchesDescription || matchesCategory;
-        });
+        const expenses = (response.result ?? []).filter((expense) =>
+          includesWords(
+            `${expense.description ?? ""} ${expense.category.name}`,
+            search ?? "",
+          ),
+        );
 
         return {
           total: expenses.length,
-          expenses: expenses.slice(0, limit).map((expense) => ({
-            id: expense.id,
-            amount: expense.amount,
-            description: expense.description,
-            date: toDay(expense.date),
-            image: expense.image,
-            category: {
-              id: expense.category.id,
-              name: expense.category.name,
-              icon: expense.category.icon,
-              color: expense.category.color,
-            },
-          })),
+          expenses: expenses
+            .slice(0, limit)
+            .map((expense) => toChatExpense(expense, timeZone)),
         };
       },
     }),
@@ -321,14 +242,7 @@ export function createChatTools({
 
         return {
           ok: true as const,
-          expense: {
-            id: response.result.id,
-            amount: response.result.amount,
-            description: response.result.description,
-            date: toDay(response.result.date),
-            image: response.result.image,
-            category,
-          },
+          expense: toChatExpense({ ...response.result, category }, timeZone),
         };
       },
     }),
@@ -358,6 +272,11 @@ export function createChatTools({
           }
         }
 
+        const previous = await caller.useExpenses.getOne({ id });
+        if (!previous.result) {
+          return { ok: false as const, error: previous.message };
+        }
+
         const response = await caller.useExpenses.update({
           id,
           amount,
@@ -375,19 +294,8 @@ export function createChatTools({
 
         return {
           ok: true as const,
-          expense: {
-            id: response.result.id,
-            amount: response.result.amount,
-            description: response.result.description,
-            date: toDay(response.result.date),
-            image: response.result.image,
-            category: {
-              id: response.result.category.id,
-              name: response.result.category.name,
-              icon: response.result.category.icon,
-              color: response.result.category.color,
-            },
-          },
+          previous: toChatExpense(previous.result, timeZone),
+          expense: toChatExpense(response.result, timeZone),
         };
       },
     }),
@@ -413,12 +321,7 @@ export function createChatTools({
 
         return {
           ok: true as const,
-          expense: {
-            id: response.result.id,
-            amount: response.result.amount,
-            description: response.result.description,
-            date: toDay(response.result.date),
-          },
+          expense: toChatExpense(response.result, timeZone),
         };
       },
     }),
@@ -427,13 +330,13 @@ export function createChatTools({
 
     listIncomes: tool({
       description:
-        "Busca ingresos cobrados en el periodo. Filtra por texto en el concepto. Úsala antes de editar o borrar para obtener el id correcto.",
+        "Busca ingresos cobrados en el periodo. Úsala antes de editar o borrar para obtener el id correcto.",
       inputSchema: z.object({
         ...periodRange,
         search: z
           .string()
           .optional()
-          .describe("Texto a buscar en el concepto."),
+          .describe("Texto a buscar en el concepto, el cliente o el proyecto."),
         clientId: z.string().optional(),
         kind: z.nativeEnum(IncomeKind).optional(),
         limit: z.number().int().min(1).max(50).default(10),
@@ -445,11 +348,12 @@ export function createChatTools({
           kind,
         });
 
-        const query = search?.trim().toLowerCase();
-        const incomes = (response.result ?? []).filter((income) => {
-          if (!query) return true;
-          return income.description?.toLowerCase().includes(query) === true;
-        });
+        const incomes = (response.result ?? []).filter((income) =>
+          includesWords(
+            [income.description, income.client?.name, income.project].join(" "),
+            search ?? "",
+          ),
+        );
 
         return {
           total: incomes.length,
@@ -577,6 +481,11 @@ export function createChatTools({
         project,
         paymentMethod,
       }) => {
+        const previous = await caller.useIncomes.getOne({ id });
+        if (!previous.result) {
+          return { ok: false as const, error: previous.message };
+        }
+
         const response = await caller.useIncomes.update({
           id,
           amount,
@@ -596,6 +505,7 @@ export function createChatTools({
 
         return {
           ok: true as const,
+          previous: toChatIncome(previous.result, timeZone),
           income: toChatIncome(response.result, timeZone),
         };
       },
@@ -742,6 +652,9 @@ export function createChatTools({
           ok: true as const,
           totalNet: response.result.totals.net,
           clients: response.result.clients.map((client) => ({
+            id: client.clientId,
+            icon: client.icon,
+            color: client.color,
             name: client.name,
             count: client.count,
             net: client.net,
@@ -870,14 +783,17 @@ export function createChatTools({
           .string()
           .regex(/^#[0-9a-fA-F]{6}$/)
           .describe("Color en hexadecimal, por ejemplo #3B82F6."),
-        budget: z
+        limit: z
           .number()
           .positive()
           .optional()
-          .describe("Presupuesto mensual, si el usuario lo menciona."),
+          .describe("Límite de gasto por periodo, si el usuario lo menciona."),
       }),
-      execute: async (input) => {
-        const response = await caller.useCategories.create(input);
+      execute: async ({ limit, ...input }) => {
+        const response = await caller.useCategories.create({
+          ...input,
+          budget: limit,
+        });
 
         if (!response.result) {
           return {
@@ -893,7 +809,7 @@ export function createChatTools({
             name: response.result.name,
             icon: response.result.icon,
             color: response.result.color,
-            budget: response.result.budget,
+            limit: response.result.budget,
           },
         };
       },
@@ -901,15 +817,48 @@ export function createChatTools({
   };
 }
 
-/** Escrituras: siempre pasan por la confirmación del usuario en el chat. */
-export const CHAT_TOOL_APPROVAL = {
-  createExpense: "user-approval",
-  updateExpense: "user-approval",
-  deleteExpense: "user-approval",
-  createIncome: "user-approval",
-  updateIncome: "user-approval",
-  deleteIncome: "user-approval",
-  createCategory: "user-approval",
-  createClient: "user-approval",
-  createSubscription: "user-approval",
-} as const;
+/**
+ * Toda escritura la confirma la persona. Antes de pedírsela se revisa que lo
+ * señalado exista: un id inventado se le regresa al modelo para que lo corrija
+ * en el mismo turno, en vez de enseñar una tarjeta que va a fallar.
+ */
+export function createToolApproval(caller: Caller) {
+  const denied = (reason: string) => ({ type: "denied" as const, reason });
+
+  const withCategory = async ({ categoryId }: { categoryId?: string }) => {
+    if (!categoryId) return "user-approval" as const;
+    const { available } = await findCategory(caller, categoryId);
+    return available
+      ? denied(
+          `No existe la categoría "${categoryId}". Usa uno de estos ids: ${available
+            .map(({ id, name }) => `${id} (${name})`)
+            .join(", ")}.`,
+        )
+      : ("user-approval" as const);
+  };
+
+  const expense = async ({ id }: { id: string }) => {
+    const { result, message } = await caller.useExpenses.getOne({ id });
+    return result ? ("user-approval" as const) : denied(message);
+  };
+
+  const income = async ({ id }: { id: string }) => {
+    const { result, message } = await caller.useIncomes.getOne({ id });
+    return result ? ("user-approval" as const) : denied(message);
+  };
+
+  return {
+    createExpense: withCategory,
+    updateExpense: async (input: { id: string; categoryId?: string }) => {
+      const status = await expense(input);
+      return status === "user-approval" ? withCategory(input) : status;
+    },
+    deleteExpense: expense,
+    createIncome: "user-approval",
+    updateIncome: income,
+    deleteIncome: income,
+    createCategory: "user-approval",
+    createClient: "user-approval",
+    createSubscription: withCategory,
+  } as const;
+}

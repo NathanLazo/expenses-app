@@ -1,5 +1,7 @@
 "use client";
 
+import { usePathname } from "next/navigation";
+
 import { Kbd, useModKey } from "~/components/common/kbd";
 import { usePageAction } from "~/components/layout/page-actions";
 import {
@@ -19,11 +21,15 @@ export function ShortcutsDialog({
 }) {
   const mod = useModKey();
   const action = usePageAction();
+  const isChat = usePathname() === "/chat";
 
   const shortcuts: { label: string; keys: string[] }[] = [
     { label: "Buscar en todo", keys: [mod, "K"] },
     { label: action?.label ?? "Nuevo gasto", keys: ["N"] },
-    { label: "Buscar en esta página", keys: ["/"] },
+    {
+      label: isChat ? "Escribir al asistente" : "Buscar en esta página",
+      keys: ["/"],
+    },
     { label: "Mostrar u ocultar el menú", keys: [mod, "B"] },
     { label: "Ver estos atajos", keys: ["?"] },
   ];

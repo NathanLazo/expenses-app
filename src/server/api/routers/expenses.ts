@@ -83,6 +83,22 @@ export const useExpenses = createTRPCRouter({
       ),
     ),
 
+  getOne: ledgerProcedure
+    .input(z.object({ id: z.string() }))
+    .query(({ input, ctx }) =>
+      respond(
+        { ok: "Gasto", error: "No se pudo leer el gasto" },
+        async () => {
+          const expense = await ctx.db.expense.findFirst({
+            where: { id: input.id, workspaceId: ctx.viewer.workspaceId },
+            include: expenseInclude,
+          });
+          if (!expense) throw notFound("Ese gasto ya no existe");
+          return expense;
+        },
+      ),
+    ),
+
   /** Para la paleta ⌘K. Busca en todo el historial, no sólo en el periodo. */
   search: ledgerProcedure
     .input(z.object({ query: z.string().trim().min(2).max(80) }))
@@ -180,6 +196,7 @@ export const useExpenses = createTRPCRouter({
         async () => {
           const expense = await ctx.db.expense.delete({
             where: { id: input.id, workspaceId: ctx.viewer.workspaceId },
+            include: expenseInclude,
           });
           await deleteReceipt(expense.image);
           return expense;
@@ -254,6 +271,8 @@ export const useExpenses = createTRPCRouter({
         });
 
         return {
+          from,
+          to,
           totalSpent: categoryStats.reduce((sum, item) => sum + item.total, 0),
           expenseCount: categoryStats.reduce(
             (sum, item) => sum + item.count,

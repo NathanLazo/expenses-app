@@ -22,10 +22,14 @@ type PageProps = {
   /** La única acción principal. En el teléfono la ejecuta el botón central de
    *  la barra inferior. */
   action?: PageAction;
-  /** Controles secundarios. */
+  /** Controles discretos del encabezado. */
+  controls?: React.ReactNode;
   children: React.ReactNode;
   /** Ancho de lectura, para formularios. */
   isNarrow?: boolean;
+  /** El contenido llega hasta el borde inferior y se encarga de no quedar bajo
+   *  la barra del teléfono. */
+  isFlush?: boolean;
   /** En la página del plan, el aviso de modo lectura repetiría lo mismo. */
   hidesPlanNotice?: boolean;
   className?: string;
@@ -40,8 +44,10 @@ export function Page({
   parent,
   hasPeriod,
   action,
+  controls,
   children,
   isNarrow,
+  isFlush,
   hidesPlanNotice,
   className,
 }: PageProps) {
@@ -72,6 +78,7 @@ export function Page({
         </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
+          {controls}
           {hasPeriod ? <PeriodControl /> : null}
           {action && canWrite ? (
             <Button
@@ -91,7 +98,10 @@ export function Page({
         tabIndex={-1}
         // `isolate`: los tooltips de las gráficas usan z-index altos y no deben
         // montarse sobre el encabezado.
-        className="@container isolate flex flex-1 flex-col px-4 pt-2 pb-28 outline-none md:px-6 md:pt-4 md:pb-10"
+        className={cn(
+          "@container isolate flex flex-1 flex-col px-4 pt-2 outline-none md:px-6 md:pt-4",
+          isFlush ? "pb-0" : "pb-28 md:pb-10",
+        )}
       >
         <div
           className={cn(
