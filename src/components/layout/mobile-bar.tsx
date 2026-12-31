@@ -199,17 +199,24 @@ function MoreSheet() {
               className="grid h-10 w-full"
             />
             <div className="flex items-center gap-3">
-              <MemberAvatar person={user} className="size-9" />
-              <div className="min-w-0 flex-1">
-                <p className="text-ui truncate font-medium">
-                  {personName(user)}
-                </p>
-                {user.name ? (
-                  <p className="text-muted-foreground truncate text-xs">
-                    {user.email}
-                  </p>
-                ) : null}
-              </div>
+              <Link
+                href="/settings/account"
+                onClick={close}
+                className="active:bg-accent focus-visible:ring-ring/50 -ml-1 flex min-w-0 flex-1 items-center gap-3 rounded-md p-1 transition-colors duration-150 outline-none focus-visible:ring-[3px]"
+              >
+                <MemberAvatar person={user} className="size-9" />
+                <span className="grid min-w-0 flex-1">
+                  <span className="sr-only">Tu cuenta: </span>
+                  <span className="text-ui truncate font-medium">
+                    {personName(user)}
+                  </span>
+                  {user.name ? (
+                    <span className="text-muted-foreground truncate text-xs">
+                      {user.email}
+                    </span>
+                  ) : null}
+                </span>
+              </Link>
               <Button
                 variant="outline"
                 size="sm"

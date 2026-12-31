@@ -40,7 +40,7 @@ const recurringSelect = (userId: string) =>
     status: true,
     createdAt: true,
     category: { select: { id: true, name: true, icon: true, color: true } },
-    createdBy: { select: { id: true, name: true, image: true } },
+    createdBy: { select: { id: true, name: true } },
     // Sólo el recordatorio de quien mira: cada persona tiene los suyos.
     reminders: {
       where: { userId },

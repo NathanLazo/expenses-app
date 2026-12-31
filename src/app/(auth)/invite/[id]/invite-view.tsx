@@ -13,8 +13,10 @@ import { isOkResult } from "~/lib/api-types";
 import { leaveTo } from "~/lib/leave";
 import { api, type RouterOutputs } from "~/trpc/react";
 
-type Invitation = NonNullable<
-  RouterOutputs["useMembers"]["getInvitation"]["result"]
+/** Sin sesión no se llega aquí: la página manda a entrar o a registrarse. */
+type Invitation = Exclude<
+  NonNullable<RouterOutputs["useMembers"]["getInvitation"]["result"]>,
+  { state: "signed-out" }
 >;
 
 const COPY = {
@@ -30,10 +32,14 @@ const COPY = {
 
 export function InviteView({
   invitation,
+  path,
   email,
 }: {
   invitation: Invitation;
-  email: string;
+  /** La de esta invitación, para volver a ella con otra cuenta. */
+  path: string;
+  /** Con cuál entró. Una invitación que ya no sirve se ve también sin sesión. */
+  email: string | null;
 }) {
   const completeStack = useStones(invitation.state === "ready" ? 4 : 3);
   const router = useRouter();
@@ -56,6 +62,8 @@ export function InviteView({
   const isPending =
     accept.isPending || decline.isPending || accept.data?.status === 200;
 
+  const account = email ? <SignedInAs email={email} returnTo={path} /> : null;
+
   if (invitation.state !== "ready") {
     const { title, body } = COPY[invitation.state];
     return (
@@ -66,7 +74,7 @@ export function InviteView({
             <Link href="/">Ir al inicio</Link>
           </Button>
         ) : null}
-        <SignedInAs email={email} />
+        {account}
       </div>
     );
   }
@@ -99,7 +107,7 @@ export function InviteView({
           Rechazar
         </Button>
       </div>
-      <SignedInAs email={email} />
+      {account}
     </div>
   );
 }

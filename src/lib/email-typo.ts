@@ -27,8 +27,8 @@ function distance(a: string, b: string) {
 
 /**
  * Propone la dirección corregida cuando el dominio se parece a uno conocido
- * ("gmial.com"). Un enlace de acceso mandado a un dominio mal escrito nunca
- * llega y nadie se entera.
+ * ("gmial.com"). Con un correo mal escrito se crea una cuenta a la que nunca
+ * llega nada, y nadie se entera.
  */
 export function suggestEmail(email: string): string | null {
   const [user, domain] = email.trim().toLowerCase().split("@");

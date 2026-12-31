@@ -32,17 +32,23 @@ async function send(message: {
   if (error) throw new Error(`[email] ${error.name}: ${error.message}`);
 }
 
-export async function sendMagicLink({ to, url }: { to: string; url: string }) {
+export async function sendPasswordReset({
+  to,
+  url,
+}: {
+  to: string;
+  url: string;
+}) {
   await send({
     to,
-    subject: "Tu enlace para entrar a Zen Expenses",
+    subject: "Cambia tu contraseña de Zen Expenses",
     ...renderEmail({
-      preview: "Entra con un clic. El enlace vence en 24 horas.",
-      heading: "Entra a Zen Expenses",
-      paragraphs: ["Usa este enlace para entrar. No necesitas contraseña."],
-      action: { label: "Entrar", url },
+      preview: "El enlace vence en una hora.",
+      heading: "Cambia tu contraseña",
+      paragraphs: ["Usa este enlace para elegir una contraseña nueva."],
+      action: { label: "Elegir contraseña", url },
       footnote:
-        "El enlace vence en 24 horas y sólo funciona una vez. Si no lo pediste, ignora este correo.",
+        "El enlace vence en una hora y sólo funciona una vez. Si no lo pediste, ignora este correo: tu contraseña sigue igual.",
     }),
   });
 }
@@ -69,7 +75,7 @@ export async function sendInvitation(input: {
       heading: `Únete a ${workspace}`,
       paragraphs: [
         `${inviter} te invitó a su espacio de trabajo en Zen Expenses. Vas a poder ver y registrar los movimientos del espacio.`,
-        `Entra con este correo (${input.to}) para aceptar.`,
+        `Para aceptar, entra o crea tu cuenta con este correo (${input.to}). El enlace es sólo para ti: no lo reenvíes.`,
       ],
       action: { label: "Ver invitación", url: input.url },
       footnote:

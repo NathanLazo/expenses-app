@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 
-import { endSession } from "~/app/(auth)/login/actions";
+import { endSession } from "~/app/(auth)/actions";
 import { leaveTo } from "~/lib/leave";
 import { clearPrivateCache } from "~/lib/private-cache";
 

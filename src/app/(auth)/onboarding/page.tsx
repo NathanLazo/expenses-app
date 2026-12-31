@@ -34,7 +34,7 @@ export default async function OnboardingPage({
       email={session.user.email}
       hasWorkspace={hasWorkspace}
       legacy={onboarding.result?.legacy ?? null}
-      invitations={onboarding.result?.invitations ?? []}
+      isInvited={onboarding.result?.isInvited ?? false}
       hasTrial={isBillingEnabled && !isPlatformOwner(session.user.email)}
     />
   );

@@ -1,11 +1,16 @@
 "use client";
 
-import { ArrowLeft, Archive, Loader2 } from "lucide-react";
+import {
+  Archive,
+  ArrowLeft,
+  Loader2,
+  type LucideIcon,
+  Mail,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 
-import { signOutAction } from "~/app/(auth)/login/actions";
+import { signOutAction } from "~/app/(auth)/actions";
 import { useStones } from "~/components/auth/auth-scene";
 import { SceneHeader } from "~/components/auth/scene-layout";
 import { Button } from "~/components/ui/button";
@@ -38,7 +43,7 @@ type OnboardingFormProps = {
   email: string;
   hasWorkspace: boolean;
   legacy: Onboarding["legacy"];
-  invitations: Onboarding["invitations"];
+  isInvited: Onboarding["isInvited"];
   hasTrial: boolean;
 };
 
@@ -50,7 +55,7 @@ export function OnboardingForm({
   email,
   hasWorkspace,
   legacy,
-  invitations,
+  isInvited,
   hasTrial,
 }: OnboardingFormProps) {
   const [name, setName] = useState("");
@@ -98,8 +103,11 @@ export function OnboardingForm({
         puedes invitar a más personas.
       </SceneHeader>
 
-      {invitations.length > 0 ? (
-        <InvitationList invitations={invitations} />
+      {isInvited ? (
+        <Note icon={Mail}>
+          Te invitaron a un espacio. Para unirte, abre el enlace que te
+          mandaron.
+        </Note>
       ) : null}
 
       <form
@@ -178,18 +186,15 @@ export function OnboardingForm({
         </div>
 
         {legacy ? (
-          <div className="bg-muted text-ui flex items-start gap-3 rounded-lg p-3">
-            <Archive className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-            <p>
-              Aquí se guardará lo que ya tenías:{" "}
-              {[
-                plural(legacy.expenses, "gasto", "gastos"),
-                plural(legacy.incomes, "ingreso", "ingresos"),
-                plural(legacy.categories, "categoría", "categorías"),
-              ].join(", ")}
-              .
-            </p>
-          </div>
+          <Note icon={Archive}>
+            Aquí se guardará lo que ya tenías:{" "}
+            {[
+              plural(legacy.expenses, "gasto", "gastos"),
+              plural(legacy.incomes, "ingreso", "ingresos"),
+              plural(legacy.categories, "categoría", "categorías"),
+            ].join(", ")}
+            .
+          </Note>
         ) : null}
 
         <div className="space-y-3">
@@ -230,12 +235,35 @@ export function OnboardingForm({
   );
 }
 
-export function SignedInAs({ email }: { email: string }) {
+function Note({
+  icon: Icon,
+  children,
+}: {
+  icon: LucideIcon;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="bg-muted text-ui flex items-start gap-3 rounded-lg p-3">
+      <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+      <p className="text-pretty">{children}</p>
+    </div>
+  );
+}
+
+export function SignedInAs({
+  email,
+  returnTo,
+}: {
+  email: string;
+  /** A dónde va quien entre con otra cuenta. */
+  returnTo?: string;
+}) {
   return (
     <form
       action={signOutAction}
       className="text-muted-foreground text-ui flex flex-wrap items-center gap-x-1"
     >
+      {returnTo ? <input type="hidden" name="volver" value={returnTo} /> : null}
       Entraste como
       <span className="text-foreground wrap-anywhere">{email}</span>
       <button
@@ -245,66 +273,5 @@ export function SignedInAs({ email }: { email: string }) {
         Usar otra cuenta
       </button>
     </form>
-  );
-}
-
-function InvitationList({
-  invitations,
-}: {
-  invitations: Onboarding["invitations"];
-}) {
-  const [items, setItems] = useState(invitations);
-  const accept = api.useMembers.acceptInvitation.useMutation({
-    onSuccess: (data) => {
-      if (isOkResult(data)) leaveTo("/");
-      else toast.error(data.message);
-    },
-    onError: () => toast.error("No se pudo aceptar la invitación"),
-  });
-  const decline = api.useMembers.declineInvitation.useMutation({
-    onSuccess: (data, { id }) => {
-      if (!isOkResult(data)) {
-        toast.error(data.message);
-        return;
-      }
-      setItems((current) => current.filter((item) => item.id !== id));
-    },
-    onError: () => toast.error("No se pudo rechazar la invitación"),
-  });
-  const isPending = accept.isPending || decline.isPending;
-
-  if (items.length === 0) return null;
-
-  return (
-    <section aria-label="Invitaciones" className="divide-y rounded-lg border">
-      {items.map((invitation) => (
-        <div key={invitation.id} className="space-y-3 p-4">
-          <p className="text-ui">
-            <span className="font-medium">
-              {invitation.inviterName ?? "Alguien"}
-            </span>{" "}
-            te invitó a{" "}
-            <span className="font-medium">{invitation.workspaceName}</span>
-          </p>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              disabled={isPending}
-              onClick={() => accept.mutate({ id: invitation.id })}
-            >
-              Unirme
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={isPending}
-              onClick={() => decline.mutate({ id: invitation.id })}
-            >
-              Rechazar
-            </Button>
-          </div>
-        </div>
-      ))}
-    </section>
   );
 }

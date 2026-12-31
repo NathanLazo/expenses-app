@@ -15,6 +15,10 @@ const EMAILS_PER_RECIPIENT = 5;
 
 const invitationUrl = (id: string) => appUrl(`/invite/${id}`);
 
+/** Un administrador suma miembros, no otros administradores. */
+const canInvite = (viewer: Viewer, role: MemberRole) =>
+  viewer.role === "OWNER" || (viewer.role === "ADMIN" && role === "MEMBER");
+
 export async function listMembers(db: PrismaClient, viewer: Viewer) {
   const { workspaceId } = viewer;
 
@@ -29,7 +33,7 @@ export async function listMembers(db: PrismaClient, viewer: Viewer) {
             role: true,
             createdAt: true,
             user: {
-              select: { id: true, name: true, email: true, image: true },
+              select: { id: true, name: true, email: true },
             },
           },
         },
@@ -49,10 +53,12 @@ export async function listMembers(db: PrismaClient, viewer: Viewer) {
       joinedAt: createdAt,
       isYou: user.id === viewer.userId,
     })),
-    invitations: invitations.map((invitation) => ({
+    invitations: invitations.map(({ id, ...invitation }) => ({
       ...invitation,
       isExpired: invitation.expiresAt <= new Date(),
-      url: invitationUrl(invitation.id),
+      // Quien tiene el enlace puede registrar ese correo y entrar: sólo lo ve
+      // quien podría invitar con ese mismo rol.
+      url: canInvite(viewer, invitation.role) ? invitationUrl(id) : null,
     })),
     seats: {
       used: workspace.memberships.length + invitations.length,
@@ -62,10 +68,8 @@ export async function listMembers(db: PrismaClient, viewer: Viewer) {
 }
 
 /**
- * Invita a una persona o le reenvía su invitación.
- *
- * El enlace se devuelve siempre para poder compartirlo a mano. No es un secreto:
- * para aceptar hay que entrar con el correo invitado.
+ * Invita a una persona o le reenvía su invitación. El enlace se devuelve siempre
+ * para poder compartirlo a mano.
  */
 export async function inviteMember(
   db: PrismaClient,
@@ -75,7 +79,7 @@ export async function inviteMember(
   const { workspaceId, userId } = viewer;
   const { email, role } = input;
 
-  if (role === "ADMIN" && viewer.role !== "OWNER") {
+  if (!canInvite(viewer, role)) {
     throw new DomainError(
       "FORBIDDEN",
       "Sólo la cuenta dueña puede invitar administradores",
@@ -121,7 +125,7 @@ export async function inviteMember(
     where: { workspaceId_email: { workspaceId, email } },
     create: { workspaceId, email, ...data },
     update: data,
-    select: { id: true, email: true },
+    select: { id: true },
   });
 
   const url = invitationUrl(invitation.id);
@@ -141,7 +145,7 @@ export async function inviteMember(
     }
   }
 
-  return { ...invitation, url, emailed };
+  return { email, url, emailed };
 }
 
 /** Sin cupo la invitación se crea igual y su enlace se comparte a mano. */
@@ -161,16 +165,17 @@ async function canSendEmail(db: PrismaClient, sender: string, email: string) {
   return rooms.every(Boolean);
 }
 
+/** Por correo y no por id, que es el secreto del enlace. */
 export async function revokeInvitation(
   db: PrismaClient,
   viewer: Viewer,
-  id: string,
+  email: string,
 ) {
   const { count } = await db.invitation.deleteMany({
-    where: { id, workspaceId: viewer.workspaceId },
+    where: { email, workspaceId: viewer.workspaceId },
   });
   if (count === 0) throw notFound("Esa invitación ya no existe");
-  return { id };
+  return { email };
 }
 
 async function requireOtherMember(
@@ -190,31 +195,40 @@ async function requireOtherMember(
   return member;
 }
 
+/** Para cuando alguien deja de administrar: vio los enlaces, y con uno podría
+ *  volver registrando el correo invitado. */
+const cancelInvitations = (db: PrismaClient, workspaceId: string) =>
+  db.invitation.deleteMany({ where: { workspaceId } });
+
 export async function updateMemberRole(
   db: PrismaClient,
   viewer: Viewer,
   input: { userId: string; role: MemberRole },
 ) {
-  await requireOtherMember(db, viewer, input.userId);
+  const before = await requireOtherMember(db, viewer, input.userId);
   const { workspaceId } = viewer;
+  const isDemoted = before.role === "ADMIN" && input.role !== "ADMIN";
 
-  return db.membership.update({
-    where: { workspaceId_userId: { workspaceId, userId: input.userId } },
-    data: { role: input.role },
-    select: { userId: true, role: true },
-  });
+  const [member] = await db.$transaction([
+    db.membership.update({
+      where: { workspaceId_userId: { workspaceId, userId: input.userId } },
+      data: { role: input.role },
+      select: { userId: true, role: true },
+    }),
+    ...(isDemoted ? [cancelInvitations(db, workspaceId)] : []),
+  ]);
+  return member;
 }
 
 /**
  * Saca a alguien del espacio. Lo que registró se queda; sus recordatorios se
  * borran, y se devuelven para quitar los eventos de su calendario: ya no debe
- * enterarse de los cobros de un espacio al que no pertenece. También caen las
- * invitaciones que mandó, o podría volver a entrar con otro correo.
+ * enterarse de los cobros de un espacio al que no pertenece.
  */
 async function detachMember(
   db: PrismaClient,
   workspaceId: string,
-  userId: string,
+  { userId, role }: { userId: string; role: MemberRole },
 ) {
   const mine = { userId, recurring: { workspaceId } };
   const reminders = await db.recurringReminder.findMany({
@@ -227,11 +241,11 @@ async function detachMember(
       where: { workspaceId_userId: { workspaceId, userId } },
     }),
     db.recurringReminder.deleteMany({ where: mine }),
-    db.invitation.deleteMany({ where: { workspaceId, invitedById: userId } }),
     db.session.updateMany({
       where: { userId, activeWorkspaceId: workspaceId },
       data: { activeWorkspaceId: null },
     }),
+    ...(role === "ADMIN" ? [cancelInvitations(db, workspaceId)] : []),
   ]);
 
   return reminders;
@@ -249,7 +263,7 @@ export async function removeMember(
       "Sólo la cuenta dueña puede quitar administradores",
     );
   }
-  return detachMember(db, viewer.workspaceId, userId);
+  return detachMember(db, viewer.workspaceId, { userId, role: member.role });
 }
 
 export async function leaveWorkspace(db: PrismaClient, viewer: Viewer) {
@@ -259,68 +273,69 @@ export async function leaveWorkspace(db: PrismaClient, viewer: Viewer) {
       "Eres la cuenta dueña: puedes borrar el espacio, no salirte",
     );
   }
-  return detachMember(db, viewer.workspaceId, viewer.userId);
+  const { workspaceId, userId, role } = viewer;
+  return detachMember(db, workspaceId, { userId, role });
 }
 
-const invitationSelect = {
-  id: true,
-  role: true,
-  email: true,
-  expiresAt: true,
-  workspace: { select: { id: true, name: true } },
-  invitedBy: { select: { name: true, email: true } },
-} as const;
-
-export async function listMyInvitations(db: PrismaClient, session: Session) {
-  const rows = await db.invitation.findMany({
+/** Para avisarle a quien entró sin abrir su enlace. No dice de qué espacio es:
+ *  nadie ha comprobado que ese correo sea suyo. */
+export async function hasInvitation(db: PrismaClient, session: Session) {
+  const count = await db.invitation.count({
     where: { email: session.user.email, expiresAt: { gt: new Date() } },
-    orderBy: { createdAt: "desc" },
-    select: invitationSelect,
   });
-  return rows.map((row) => ({
-    id: row.id,
-    role: row.role,
-    workspaceName: row.workspace.name,
-    inviterName: row.invitedBy?.name ?? row.invitedBy?.email ?? null,
-  }));
+  return count > 0;
 }
+
+type InvitedTo = { workspaceName: string; inviterName: string | null };
 
 export type InvitationView =
   | { state: "missing" }
   /** Entró con otra cuenta. No se dice de qué espacio es ni para quién. */
   | { state: "wrong-account" }
-  | {
-      state: "ready";
-      id: string;
-      role: MemberRole;
-      workspaceName: string;
-      inviterName: string | null;
-    };
+  /** `hasAccount`: si ya puede entrar o primero tiene que registrarse. */
+  | ({ state: "signed-out"; email: string; hasAccount: boolean } & InvitedTo)
+  | ({ state: "ready"; id: string; role: MemberRole } & InvitedTo);
 
+/** Lo que ve quien abre el enlace, con sesión o sin ella. */
 export async function getInvitation(
   db: PrismaClient,
-  session: Session,
+  session: Session | null,
   id: string,
 ): Promise<InvitationView> {
   const row = await db.invitation.findUnique({
     where: { id },
-    select: invitationSelect,
+    select: {
+      email: true,
+      role: true,
+      expiresAt: true,
+      workspace: { select: { name: true } },
+      invitedBy: { select: { name: true, email: true } },
+    },
   });
-
   if (!row || row.expiresAt <= new Date()) return { state: "missing" };
-  if (row.email !== session.user.email) return { state: "wrong-account" };
 
-  return {
-    state: "ready",
-    id: row.id,
-    role: row.role,
+  const { email, role } = row;
+  const invitedTo: InvitedTo = {
     workspaceName: row.workspace.name,
     inviterName: row.invitedBy?.name ?? row.invitedBy?.email ?? null,
   };
+
+  if (!session) {
+    const accounts = await db.user.count({ where: { email } });
+    return {
+      state: "signed-out",
+      email,
+      hasAccount: accounts > 0,
+      ...invitedTo,
+    };
+  }
+  return session.user.email === email
+    ? { state: "ready", id, role, ...invitedTo }
+    : { state: "wrong-account" };
 }
 
-/** Entrar con el correo invitado es lo que autoriza a aceptar: tanto Google como
- *  el enlace mágico comprueban que esa bandeja es de quien inició sesión. */
+/** Hacen falta el enlace y el correo: el enlace prueba que la invitación llegó a
+ *  quien la usa, y el correo, que es la persona que se quiso invitar. */
 export async function acceptInvitation(
   db: PrismaClient,
   session: Session,

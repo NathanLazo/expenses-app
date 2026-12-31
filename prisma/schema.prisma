@@ -56,19 +56,19 @@ enum CalendarSyncStatus {
  */
 
 model User {
-  id            String    @id @default(cuid())
-  name          String?
-  email         String    @unique
-  emailVerified DateTime?
-  image         String?
+  id           String    @id @default(cuid())
+  name         String?
+  email        String    @unique
+  /// argon2id. Vacío, a la cuenta sólo se entra con un enlace para recuperarla;
+  /// si es una de PLATFORM_OWNER_EMAILS, también con la contraseña inicial.
+  passwordHash String?
   /// Fin de la prueba gratis. Se fija una sola vez, al crear el primer espacio.
   /// Vive en la persona y no en el espacio: si no, crear otro espacio
   /// reiniciaría la prueba cuantas veces se quisiera.
-  trialEndsAt   DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  trialEndsAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
-  accounts          Account[]
   sessions          Session[]
   ownedWorkspaces   Workspace[]         @relation("WorkspaceOwner")
   memberships       Membership[]
@@ -80,23 +80,6 @@ model User {
   reminders         RecurringReminder[]
 
   @@map("users")
-}
-
-/// Sin tokens de Google a propósito: para iniciar sesión no hacen falta, así
-/// que `account()` en la configuración de auth los descarta antes de guardar.
-model Account {
-  userId            String
-  type              String
-  provider          String
-  providerAccountId String
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@id([provider, providerAccountId])
-  @@index([userId])
-  @@map("accounts")
 }
 
 model Session {
@@ -117,15 +100,6 @@ model Session {
   @@index([userId])
   @@index([activeWorkspaceId])
   @@map("sessions")
-}
-
-model VerificationToken {
-  identifier String
-  token      String
-  expires    DateTime
-
-  @@id([identifier, token])
-  @@map("verification_tokens")
 }
 
 /**
@@ -175,11 +149,11 @@ model Membership {
   @@map("memberships")
 }
 
-/// Invitación pendiente; al aceptarla o revocarla la fila desaparece. No guarda
-/// ningún token: el enlace no autoriza nada por sí solo, se acepta entrando con
-/// el correo invitado.
+/// Invitación pendiente; al aceptarla o revocarla la fila desaparece. El id es
+/// el secreto del enlace, por eso es un UUID al azar: nadie comprueba que un
+/// correo sea de quien lo registra, así que coincidir en el correo no basta.
 model Invitation {
-  id          String     @id @default(cuid())
+  id          String     @id @default(uuid())
   workspaceId String
   email       String
   role        MemberRole @default(MEMBER)

@@ -128,10 +128,10 @@ const timingMiddleware = t.middleware(async ({ next, path }) => {
   return result;
 });
 
-/** Sin sesión. Hoy no la usa ningún procedimiento con datos. */
+/** Sin sesión: sólo para abrir una invitación con su enlace. */
 export const publicProcedure = t.procedure.use(timingMiddleware);
 
-/** Requiere sesión, pero no un espacio: crear el primero, ver invitaciones. */
+/** Requiere sesión, pero no un espacio: crear el primero, la propia cuenta. */
 export const protectedProcedure = publicProcedure.use(({ ctx, next }) => {
   if (!ctx.session?.user) throw new TRPCError({ code: "UNAUTHORIZED" });
   return next({ ctx: { session: ctx.session } });

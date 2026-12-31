@@ -11,6 +11,7 @@ import {
   Sparkles,
   Tags,
   UserPlus,
+  UserRound,
   Users,
 } from "lucide-react";
 import { useTheme } from "next-themes";
@@ -234,6 +235,13 @@ function Palette({ onClose }: { onClose: () => void }) {
               onSelect={go("/settings/billing")}
             />
           ) : null}
+          <Item
+            label="Tu cuenta"
+            search={query}
+            icon={UserRound}
+            keywords={["contraseña", "nombre", "correo", "perfil"]}
+            onSelect={go("/settings/account")}
+          />
         </CommandGroup>
 
         {workspaces.length > 1 ? (
