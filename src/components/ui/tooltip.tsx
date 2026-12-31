@@ -3,6 +3,7 @@
 import * as React from "react";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 
+import { isKeyboardDriven } from "~/lib/input-mode";
 import { cn } from "~/lib/utils";
 
 function TooltipProvider({
@@ -29,7 +30,17 @@ function Tooltip({
 function TooltipTrigger({
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot="tooltip-trigger"
+      // Lo abre quien llega con el teclado. Sin origen, el foco volvió solo al
+      // cerrarse una capa.
+      onFocus={(event) => {
+        if (!event.relatedTarget || !isKeyboardDriven()) event.preventDefault();
+      }}
+      {...props}
+    />
+  );
 }
 
 function TooltipContent({

@@ -4,6 +4,7 @@ import * as React from "react"
 import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { XIcon } from "lucide-react"
 
+import { useReturnFocus } from "~/hooks/use-return-focus"
 import { useSheetDrag } from "~/hooks/use-sheet-drag"
 import { cn } from "~/lib/utils"
 
@@ -57,6 +58,7 @@ function SheetContent({
   const { content, overlay, handlers } = useSheetDrag(() =>
     closeButton.current?.click()
   )
+  const returnFocus = useReturnFocus()
 
   return (
     <SheetPortal>
@@ -77,6 +79,7 @@ function SheetContent({
           className
         )}
         {...(side === "bottom" ? handlers : null)}
+        {...returnFocus}
         {...props}
       >
         {side === "bottom" ? (

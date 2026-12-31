@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "~/components/common/confirm-dialog";
@@ -11,8 +11,9 @@ import type {
 } from "~/components/income/income-form";
 import { ResponsiveModal } from "~/components/ui/responsive-modal";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
+import { useCreateParam } from "~/hooks/use-create-param";
 import { errorMessage, withToasts } from "~/lib/api-errors";
-import type { ClientWithTotals, Income } from "~/lib/api-types";
+import type { Income } from "~/lib/api-types";
 import { freshColor } from "~/lib/colors";
 import { formatIncomeTitle } from "~/lib/income";
 import { api } from "~/trpc/react";
@@ -21,9 +22,26 @@ const IncomeForm = lazyForm(() =>
   import("~/components/income/income-form").then((module) => module.IncomeForm),
 );
 
-/** Alta, edición y borrado de ingresos. Devuelve los diálogos ya armados para
- *  que la pantalla los ponga una sola vez. */
-export function useIncomeDialogs(clients: ClientWithTotals[]) {
+type IncomeDialogContextValue = {
+  openCreate: (draft?: IncomeDraft) => void;
+  openEdit: (income: Income) => void;
+  requestDelete: (income: Income) => void;
+};
+
+const IncomeDialogContext = createContext<IncomeDialogContextValue | null>(
+  null,
+);
+
+/**
+ * Alta, edición y borrado de ingresos. Vive en el layout de la sección: la
+ * pantalla de carga se desmonta cuando llega la página, y con ella se iría un
+ * formulario ya abierto.
+ */
+export function IncomeDialogProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { canWrite } = useWorkspace();
   const utils = api.useUtils();
   // Se conserva al cerrar, para que el contenido no cambie durante la salida.
@@ -38,9 +56,10 @@ export function useIncomeDialogs(clients: ClientWithTotals[]) {
 
   const closeForm = () => setIsFormOpen(false);
 
-  const projects = api.useIncomes.getProjects.useQuery(undefined, {
-    enabled: form.session > 0,
-  });
+  const wasUsed = { enabled: form.session > 0 };
+  const projects = api.useIncomes.getProjects.useQuery(undefined, wasUsed);
+  const clients =
+    api.useClients.getAll.useQuery(undefined, wasUsed).data?.result ?? [];
   const create = api.useIncomes.create.useMutation(
     withToasts({
       success: "Ingreso registrado",
@@ -88,22 +107,28 @@ export function useIncomeDialogs(clients: ClientWithTotals[]) {
     }
   };
 
-  const open = useCallback(
-    (next: { income?: Income; draft?: IncomeDraft }) => {
-      if (!canWrite) {
-        toast.error("El espacio está en modo lectura");
-        return;
-      }
+  const value = useMemo<IncomeDialogContextValue>(() => {
+    const guard = (action: () => void) => {
+      if (canWrite) action();
+      else toast.error("El espacio está en modo lectura");
+    };
+    const open = (next: Omit<typeof form, "session">) => {
       setForm(({ session }) => ({ ...next, session: session + 1 }));
       setIsFormOpen(true);
-    },
-    [canWrite],
-  );
+    };
 
-  const requestDelete = useCallback((income: Income) => {
-    setDeleting(income);
-    setIsDeleteOpen(true);
-  }, []);
+    return {
+      openCreate: (draft) => guard(() => open({ draft })),
+      openEdit: (income) => guard(() => open({ income })),
+      requestDelete: (income) =>
+        guard(() => {
+          setDeleting(income);
+          setIsDeleteOpen(true);
+        }),
+    };
+  }, [canWrite]);
+
+  useCreateParam(() => value.openCreate());
 
   const { income } = form;
   const handleSubmit = (values: IncomeSubmitValues) =>
@@ -111,8 +136,10 @@ export function useIncomeDialogs(clients: ClientWithTotals[]) {
       ? update.mutate({ id: income.id, ...values })
       : create.mutate(values);
 
-  const dialogs = (
-    <>
+  return (
+    <IncomeDialogContext.Provider value={value}>
+      {children}
+
       <ResponsiveModal
         open={isFormOpen}
         onOpenChange={setIsFormOpen}
@@ -127,7 +154,7 @@ export function useIncomeDialogs(clients: ClientWithTotals[]) {
           draft={form.draft}
           onSubmit={handleSubmit}
           onCancel={closeForm}
-          onDelete={income ? () => requestDelete(income) : undefined}
+          onDelete={income ? () => value.requestDelete(income) : undefined}
           isPending={create.isPending || update.isPending}
         />
       </ResponsiveModal>
@@ -152,13 +179,12 @@ export function useIncomeDialogs(clients: ClientWithTotals[]) {
         isPending={remove.isPending}
         onConfirm={() => deleting && remove.mutate({ id: deleting.id })}
       />
-    </>
+    </IncomeDialogContext.Provider>
   );
+}
 
-  return {
-    dialogs,
-    openCreate: useCallback((draft?: IncomeDraft) => open({ draft }), [open]),
-    openEdit: useCallback((item: Income) => open({ income: item }), [open]),
-    requestDelete,
-  };
+export function useIncomeDialog() {
+  const context = useContext(IncomeDialogContext);
+  if (!context) throw new Error("Falta <IncomeDialogProvider />");
+  return context;
 }

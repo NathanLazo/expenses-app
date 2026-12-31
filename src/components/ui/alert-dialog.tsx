@@ -3,6 +3,7 @@
 import * as React from "react"
 import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog"
 
+import { useReturnFocus } from "~/hooks/use-return-focus"
 import { cn } from "~/lib/utils"
 import { buttonVariants } from "~/components/ui/button"
 
@@ -48,6 +49,8 @@ function AlertDialogContent({
   className,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
+  const returnFocus = useReturnFocus()
+
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -57,6 +60,7 @@ function AlertDialogContent({
           "float bg-background fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg [--float-in:200ms] [--float-out:150ms] sm:max-w-lg",
           className
         )}
+        {...returnFocus}
         {...props}
       />
     </AlertDialogPortal>

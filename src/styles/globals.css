@@ -21,6 +21,13 @@
 }
 
 /*
+ * Al cerrar un menú o un diálogo, el foco vuelve a su botón y el navegador le
+ * pinta el anillo aunque todo haya sido con el ratón. Donde se escribe, el
+ * anillo se ve siempre.
+ */
+@custom-variant focus-visible (&:focus-visible:where(input, textarea, :root:not([data-input="pointer"]) *));
+
+/*
  * Sistema de diseño de la plataforma. Los tokens vienen de DESIGN.md:
  * paleta gris-violeta desaturada alrededor de #8e8ea0, tipografía del sistema,
  * rejilla de 8px, radio base de 5px y movimiento uniforme de 400ms.

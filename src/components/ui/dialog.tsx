@@ -4,6 +4,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 
+import { useReturnFocus } from "~/hooks/use-return-focus";
 import { cn } from "~/lib/utils";
 
 function Dialog({
@@ -60,6 +61,8 @@ function DialogContent({
   isInstant?: boolean;
   showClose?: boolean;
 }) {
+  const returnFocus = useReturnFocus();
+
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay className={cn(isInstant && INSTANT)} />
@@ -70,6 +73,7 @@ function DialogContent({
           isInstant && INSTANT,
           className,
         )}
+        {...returnFocus}
         {...props}
       >
         {children}

@@ -2,11 +2,11 @@
 
 import { keepPreviousData } from "@tanstack/react-query";
 import { Plus, Tags } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
+import { useCategoryDialog } from "~/components/categories/category-dialog-provider";
 import { CategoryList } from "~/components/categories/category-list";
 import { LimitsPanel } from "~/components/categories/limits-panel";
-import { useCategoryDialogs } from "~/components/categories/use-category-dialogs";
 import {
   type LimitFields,
   useLimitEditing,
@@ -17,7 +17,6 @@ import { Page } from "~/components/layout/page";
 import { usePeriod } from "~/components/providers/period-provider";
 import { Button } from "~/components/ui/button";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
-import { useCreateParam } from "~/hooks/use-create-param";
 import {
   type CategoryHistory,
   type CategoryWithStats,
@@ -89,12 +88,11 @@ function CategoriesView({
 
   const averages = useMemo(() => averageByCategory(history ?? []), [history]);
 
-  const { dialogs, openCreate, openEdit, requestDelete } = useCategoryDialogs({
-    categories: categories ?? [],
-    history: history ?? [],
-    averages,
-  });
-  useCreateParam(openCreate);
+  const { openCreate, openEdit, requestDelete } = useCategoryDialog();
+  const edit = useCallback(
+    (category: CategoryWithStats) => openEdit(category, history),
+    [openEdit, history],
+  );
 
   const isEmpty = categories?.length === 0;
 
@@ -153,7 +151,7 @@ function CategoriesView({
                 categories={categories}
                 averages={averages}
                 activeId={hoveredId}
-                onEdit={openEdit}
+                onEdit={edit}
                 onDelete={requestDelete}
                 limits={limits}
               />
@@ -161,8 +159,6 @@ function CategoriesView({
           </section>
         </div>
       )}
-
-      {dialogs}
     </Page>
   );
 }

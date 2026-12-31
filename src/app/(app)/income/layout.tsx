@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { IncomeDialogProvider } from "~/components/income/income-dialog-provider";
 import { buildRouteMetadata } from "~/lib/seo";
 
 export const metadata: Metadata = buildRouteMetadata({
@@ -12,5 +13,5 @@ export const metadata: Metadata = buildRouteMetadata({
 export default function IncomeLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  return <IncomeDialogProvider>{children}</IncomeDialogProvider>;
 }

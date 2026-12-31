@@ -63,7 +63,7 @@ export function ZenStones({
       ref={canvasRef}
       aria-hidden
       className={cn(
-        "block size-full opacity-0 transition-opacity duration-200 ease-out data-ready:opacity-100",
+        "block size-full opacity-0 data-ready:opacity-100 data-ready:transition-opacity data-ready:duration-200 data-ready:ease-out",
         className,
       )}
     />

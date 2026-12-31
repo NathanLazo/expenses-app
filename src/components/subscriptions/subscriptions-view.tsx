@@ -15,18 +15,16 @@ import {
 import { ChargeAgenda } from "~/components/subscriptions/charge-agenda";
 import { ChargeCalendar } from "~/components/subscriptions/charge-calendar";
 import { ForecastPanel } from "~/components/subscriptions/forecast-panel";
-import type { SubscriptionDraft } from "~/components/subscriptions/subscription-form";
+import { useSubscriptionDialog } from "~/components/subscriptions/subscription-dialog-provider";
 import { SubscriptionList } from "~/components/subscriptions/subscription-list";
-import { useSubscriptionDialogs } from "~/components/subscriptions/use-subscription-dialogs";
 import { Button } from "~/components/ui/button";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
-import { useCreateParam } from "~/hooks/use-create-param";
 import { useToday } from "~/hooks/use-today";
 import { useUrlParam } from "~/hooks/use-url-param";
 import { withToasts } from "~/lib/api-errors";
 import type { Subscription } from "~/lib/api-types";
-import { type CivilDate, isCivilDate } from "~/lib/civil-date";
+import type { CivilDate } from "~/lib/civil-date";
 import { buildChargeMonths } from "~/lib/subscriptions";
 import { cn } from "~/lib/utils";
 import { api } from "~/trpc/react";
@@ -52,18 +50,7 @@ const COMMON = [
 export function Subscriptions() {
   const { data, isError, refetch } = api.useRecurring.getAll.useQuery();
   const calendar = api.useCalendar.getStatus.useQuery();
-  const status = calendar.data?.result ?? null;
 
-  const dialogs = useSubscriptionDialogs(
-    !status?.isConfigured
-      ? "off"
-      : status.connection && !status.connection.needsReconnect
-        ? "connected"
-        : "disconnected",
-  );
-  const { openCreate } = dialogs;
-
-  useCreateParam((params) => openCreate(draftFrom(params)));
   // Google regresa a esta página con el resultado en la dirección.
   useUrlParam("calendario", (result) => CALENDAR_RESULTS[result]?.());
 
@@ -86,19 +73,13 @@ export function Subscriptions() {
     );
 
   return (
-    <>
-      <SubscriptionsView
-        subscriptions={data?.result ?? null}
-        calendar={status}
-        hasFailed={isError || (data !== undefined && !data.result)}
-        onRetry={() => void refetch()}
-        onCreate={openCreate}
-        onEdit={dialogs.openEdit}
-        onDelete={dialogs.requestDelete}
-        onStatusChange={changeStatus}
-      />
-      {dialogs.dialogs}
-    </>
+    <SubscriptionsView
+      subscriptions={data?.result ?? null}
+      calendar={calendar.data?.result ?? null}
+      hasFailed={isError || (data !== undefined && !data.result)}
+      onRetry={() => void refetch()}
+      onStatusChange={changeStatus}
+    />
   );
 }
 
@@ -114,20 +95,15 @@ function SubscriptionsView({
   calendar,
   hasFailed = false,
   onRetry,
-  onCreate = nothing,
-  onEdit = nothing,
-  onDelete = nothing,
   onStatusChange = nothing,
 }: {
   subscriptions: Subscription[] | null;
   calendar: CalendarStatus | null;
   hasFailed?: boolean;
   onRetry?: () => void;
-  onCreate?: (draft?: SubscriptionDraft) => void;
-  onEdit?: (subscription: Subscription) => void;
-  onDelete?: (subscription: Subscription) => void;
   onStatusChange?: (subscription: Subscription, status: Status) => void;
 }) {
+  const { openCreate, openEdit, requestDelete } = useSubscriptionDialog();
   const { timeZone } = useAppSettings();
   const { canWrite } = useWorkspace();
   const today = useToday(timeZone);
@@ -147,7 +123,7 @@ function SubscriptionsView({
   return (
     <Page
       title="Suscripciones"
-      action={{ label: "Nueva suscripción", onSelect: () => onCreate() }}
+      action={{ label: "Nueva suscripción", onSelect: () => openCreate() }}
       className="gap-4"
     >
       {hasFailed && onRetry ? (
@@ -174,7 +150,7 @@ function SubscriptionsView({
                       <button
                         key={name}
                         type="button"
-                        onClick={() => onCreate({ name })}
+                        onClick={() => openCreate({ name })}
                         className={cn(CHIP_CLASS, "hover:bg-accent/50")}
                       >
                         {name}
@@ -185,7 +161,7 @@ function SubscriptionsView({
                     size="sm"
                     variant="outline"
                     className="mt-2"
-                    onClick={() => onCreate()}
+                    onClick={() => openCreate()}
                   >
                     <Plus />
                     Otra suscripción
@@ -220,7 +196,7 @@ function SubscriptionsView({
                 day={day}
                 onDayClear={() => setDay(null)}
                 today={today}
-                onOpen={canWrite ? onEdit : undefined}
+                onOpen={canWrite ? openEdit : undefined}
               />
             </div>
             {calendar?.isConfigured ? (
@@ -235,27 +211,14 @@ function SubscriptionsView({
             subscriptions={subscriptions}
             today={today}
             hasReminders={calendar?.isConfigured ?? false}
-            onEdit={onEdit}
-            onDelete={onDelete}
+            onEdit={openEdit}
+            onDelete={requestDelete}
             onStatusChange={onStatusChange}
           />
         </>
       )}
     </Page>
   );
-}
-
-/** Lo que trae "Volver recurrente" desde un gasto. */
-function draftFrom(params: URLSearchParams): SubscriptionDraft {
-  const amount = Number(params.get("monto"));
-  const on = params.get("dia") ?? "";
-
-  return {
-    name: params.get("nombre")?.slice(0, 60) ?? undefined,
-    amount: amount > 0 ? amount : undefined,
-    categoryId: params.get("categoria") ?? undefined,
-    on: isCivilDate(on) ? on : undefined,
-  };
 }
 
 const CALENDAR_RESULTS: Record<string, () => void> = {

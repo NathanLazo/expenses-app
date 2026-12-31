@@ -76,7 +76,20 @@ export function DateField({
           </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      <PopoverContent
+        className="w-auto p-0"
+        align="start"
+        // Con el `initialFocus` del calendario, el diálogo de abajo alcanzaba a
+        // recuperar el foco: aquí la capa ya manda.
+        onOpenAutoFocus={(event) => {
+          const day = (
+            event.currentTarget as HTMLElement
+          ).querySelector<HTMLElement>("[name=day][tabindex='0']");
+          if (!day) return;
+          event.preventDefault();
+          day.focus();
+        }}
+      >
         <Calendar
           mode="single"
           selected={civilToLocal(value)}
@@ -84,7 +97,10 @@ export function DateField({
           onSelect={(date) => date && pick(localToCivil(date))}
           disabled={(date) => !isAllowed(localToCivil(date))}
           locale={es}
-          initialFocus
+          labels={{
+            labelPrevious: () => "Mes anterior",
+            labelNext: () => "Mes siguiente",
+          }}
         />
         {shortcuts.length > 0 ? (
           <div className="flex gap-1 border-t p-2">

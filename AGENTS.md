@@ -77,6 +77,13 @@ Antes de dar por terminado un cambio: `pnpm typecheck` y `pnpm lint` en verde.
 - **Formularios:** se abren en `ResponsiveModal` y se cargan con `lazyForm`. Los
   avisos de guardar y deshacer salen de `withToasts`.
 - **Parámetros de una sola vez** (`?nuevo=1`, `?pago=listo`): `useUrlParam`.
+- **Diálogos de alta y edición:** un proveedor por entidad
+  (`*-dialog-provider.tsx`) en el `layout.tsx` de su sección, nunca dentro de la
+  pantalla. `loading.tsx` se desmonta al llegar la página y se llevaría un
+  formulario abierto; por eso su contenido va en `LoadingScreen`, que no se puede
+  tocar.
+- **Foco:** `Dialog`, `Sheet` y `AlertDialog` lo devuelven a quien los abrió
+  (`useReturnFocus`). El anillo sólo se ve al usar el teclado.
 - **Salir con carga completa** (cambiar de cuenta o de espacio): `leaveTo`. La
   sesión vencida ya la atiende `src/trpc/gate-link.ts`.
 - **Iconos:** `lucide-react` en todo el proyecto. Una sola familia, no mezcles.

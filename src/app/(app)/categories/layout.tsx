@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { CategoryDialogProvider } from "~/components/categories/category-dialog-provider";
 import { buildRouteMetadata } from "~/lib/seo";
 
 export const metadata: Metadata = buildRouteMetadata({
@@ -12,5 +13,5 @@ export const metadata: Metadata = buildRouteMetadata({
 export default function CategoriesLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  return <CategoryDialogProvider>{children}</CategoryDialogProvider>;
 }

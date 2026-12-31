@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { SubscriptionDialogProvider } from "~/components/subscriptions/subscription-dialog-provider";
 import { buildRouteMetadata } from "~/lib/seo";
 
 export const metadata: Metadata = buildRouteMetadata({
@@ -12,5 +13,5 @@ export const metadata: Metadata = buildRouteMetadata({
 export default function SubscriptionsLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  return <SubscriptionDialogProvider>{children}</SubscriptionDialogProvider>;
 }

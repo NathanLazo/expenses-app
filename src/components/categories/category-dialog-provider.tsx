@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import type { CategorySubmitValues } from "~/components/categories/category-form";
@@ -8,10 +8,11 @@ import { DeleteCategoryDialog } from "~/components/categories/delete-category-di
 import { lazyForm } from "~/components/forms/lazy-form";
 import { ResponsiveModal } from "~/components/ui/responsive-modal";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
+import { useCreateParam } from "~/hooks/use-create-param";
 import { withToasts } from "~/lib/api-errors";
 import type { CategoryHistory, CategoryWithStats } from "~/lib/api-types";
 import { freshColor } from "~/lib/colors";
-import { spentInCycle } from "~/lib/reports";
+import { averageByCategory, spentInCycle } from "~/lib/reports";
 import { api } from "~/trpc/react";
 
 const CategoryForm = lazyForm(() =>
@@ -20,22 +21,36 @@ const CategoryForm = lazyForm(() =>
   ),
 );
 
-/** Alta, edición y borrado de categorías. Devuelve los diálogos ya armados para
- *  que la pantalla los ponga una sola vez. */
-export function useCategoryDialogs({
-  categories,
-  history,
-  averages,
+type CategoryDialogContextValue = {
+  openCreate: () => void;
+  /** Con `history`, el formulario enseña cuánto se gastó en cada mes. */
+  openEdit: (
+    category: CategoryWithStats,
+    history?: CategoryHistory | null,
+  ) => void;
+  requestDelete: (category: CategoryWithStats) => void;
+};
+
+const CategoryDialogContext = createContext<CategoryDialogContextValue | null>(
+  null,
+);
+
+/**
+ * Alta, edición y borrado de categorías. Vive en el layout de la sección: la
+ * pantalla de carga se desmonta cuando llega la página, y con ella se iría un
+ * formulario ya abierto.
+ */
+export function CategoryDialogProvider({
+  children,
 }: {
-  categories: CategoryWithStats[];
-  history: CategoryHistory;
-  averages: ReadonlyMap<string, number>;
+  children: React.ReactNode;
 }) {
   const { canWrite } = useWorkspace();
   // Se conservan al cerrar, para que el contenido no cambie durante la salida.
   const [form, setForm] = useState<{
     session: number;
     category?: CategoryWithStats;
+    history?: CategoryHistory | null;
   }>({ session: 0 });
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [deletion, setDeletion] = useState<{
@@ -43,6 +58,8 @@ export function useCategoryDialogs({
     category?: CategoryWithStats;
   }>({ session: 0 });
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+
+  const categories = api.useCategories.getAll.useQuery().data?.result ?? [];
 
   const closeForm = () => setIsFormOpen(false);
 
@@ -71,32 +88,41 @@ export function useCategoryDialogs({
     }),
   );
 
-  const open = useCallback(
-    (category?: CategoryWithStats) => {
-      if (!canWrite) {
-        toast.error("El espacio está en modo lectura");
-        return;
-      }
-      setForm(({ session }) => ({ category, session: session + 1 }));
+  const value = useMemo<CategoryDialogContextValue>(() => {
+    const guard = (action: () => void) => {
+      if (canWrite) action();
+      else toast.error("El espacio está en modo lectura");
+    };
+    const open = (next: Omit<typeof form, "session">) => {
+      setForm(({ session }) => ({ ...next, session: session + 1 }));
       setIsFormOpen(true);
-    },
-    [canWrite],
-  );
+    };
 
-  const requestDelete = useCallback((category: CategoryWithStats) => {
-    setDeletion(({ session }) => ({ category, session: session + 1 }));
-    setIsDeleteOpen(true);
-  }, []);
+    return {
+      openCreate: () => guard(() => open({})),
+      openEdit: (category, history) => guard(() => open({ category, history })),
+      requestDelete: (category) =>
+        guard(() => {
+          setDeletion(({ session }) => ({ category, session: session + 1 }));
+          setIsDeleteOpen(true);
+        }),
+    };
+  }, [canWrite]);
+
+  useCreateParam(value.openCreate);
 
   const { category } = form;
+  const history = form.history ?? [];
   const deleting = deletion.category;
   const handleSubmit = (values: CategorySubmitValues) =>
     category
       ? update.mutate({ id: category.id, ...values })
       : create.mutate(values);
 
-  const dialogs = (
-    <>
+  return (
+    <CategoryDialogContext.Provider value={value}>
+      {children}
+
       <ResponsiveModal
         open={isFormOpen}
         onOpenChange={setIsFormOpen}
@@ -115,10 +141,12 @@ export function useCategoryDialogs({
                 }))
               : []
           }
-          average={(category && averages.get(category.id)) ?? 0}
+          average={
+            (category && averageByCategory(history).get(category.id)) ?? 0
+          }
           onSubmit={handleSubmit}
           onCancel={closeForm}
-          onDelete={category ? () => requestDelete(category) : undefined}
+          onDelete={category ? () => value.requestDelete(category) : undefined}
           isPending={create.isPending || update.isPending}
         />
       </ResponsiveModal>
@@ -134,13 +162,12 @@ export function useCategoryDialogs({
           onConfirm={(moveTo) => remove.mutate({ id: deleting.id, moveTo })}
         />
       ) : null}
-    </>
+    </CategoryDialogContext.Provider>
   );
+}
 
-  return {
-    dialogs,
-    openCreate: useCallback(() => open(), [open]),
-    openEdit: open,
-    requestDelete,
-  };
+export function useCategoryDialog() {
+  const context = useContext(CategoryDialogContext);
+  if (!context) throw new Error("Falta <CategoryDialogProvider />");
+  return context;
 }

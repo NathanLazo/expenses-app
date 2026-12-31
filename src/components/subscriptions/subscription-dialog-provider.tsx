@@ -2,7 +2,7 @@
 
 import { Tags } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "~/components/common/confirm-dialog";
@@ -15,9 +15,10 @@ import type {
 import { Button } from "~/components/ui/button";
 import { ResponsiveModal } from "~/components/ui/responsive-modal";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
-import { createHref } from "~/hooks/use-create-param";
+import { createHref, useCreateParam } from "~/hooks/use-create-param";
 import { errorMessage, withToasts } from "~/lib/api-errors";
 import { isOkResult, type Subscription } from "~/lib/api-types";
+import { isCivilDate } from "~/lib/civil-date";
 import { api } from "~/trpc/react";
 
 const SubscriptionForm = lazyForm(() =>
@@ -26,11 +27,25 @@ const SubscriptionForm = lazyForm(() =>
   ),
 );
 
-/** Alta, edición y borrado de suscripciones. Devuelve los diálogos ya armados
- *  para que la pantalla los ponga una sola vez. */
-export function useSubscriptionDialogs(
-  calendar: "off" | "disconnected" | "connected",
-) {
+type SubscriptionDialogContextValue = {
+  openCreate: (draft?: SubscriptionDraft) => void;
+  openEdit: (subscription: Subscription) => void;
+  requestDelete: (subscription: Subscription) => void;
+};
+
+const SubscriptionDialogContext =
+  createContext<SubscriptionDialogContextValue | null>(null);
+
+/**
+ * Alta, edición y borrado de suscripciones. Vive en el layout de la sección: la
+ * pantalla de carga se desmonta cuando llega la página, y con ella se iría un
+ * formulario ya abierto.
+ */
+export function SubscriptionDialogProvider({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const { canWrite } = useWorkspace();
   // Se conserva al cerrar, para que el contenido no cambie durante la salida.
   const [form, setForm] = useState<{
@@ -43,6 +58,9 @@ export function useSubscriptionDialogs(
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
   const categories = api.useCategories.getAll.useQuery();
+  const calendar = api.useCalendar.getStatus.useQuery(undefined, {
+    enabled: form.session > 0,
+  }).data?.result;
   const create = api.useRecurring.create.useMutation();
   const update = api.useRecurring.update.useMutation();
   const setReminder = api.useRecurring.setReminder.useMutation();
@@ -65,17 +83,28 @@ export function useSubscriptionDialogs(
     setReminder.isPending ||
     removeReminder.isPending;
 
-  const open = useCallback(
-    (next: { subscription?: Subscription; draft?: SubscriptionDraft }) => {
-      if (!canWrite) {
-        toast.error("El espacio está en modo lectura");
-        return;
-      }
+  const value = useMemo<SubscriptionDialogContextValue>(() => {
+    const guard = (action: () => void) => {
+      if (canWrite) action();
+      else toast.error("El espacio está en modo lectura");
+    };
+    const open = (next: Omit<typeof form, "session">) => {
       setForm(({ session }) => ({ ...next, session: session + 1 }));
       setIsFormOpen(true);
-    },
-    [canWrite],
-  );
+    };
+
+    return {
+      openCreate: (draft) => guard(() => open({ draft })),
+      openEdit: (subscription) => guard(() => open({ subscription })),
+      requestDelete: (subscription) =>
+        guard(() => {
+          setDeleting(subscription);
+          setIsDeleteOpen(true);
+        }),
+    };
+  }, [canWrite]);
+
+  useCreateParam((params) => value.openCreate(draftFrom(params)));
 
   /** Primero la suscripción y después el aviso: el evento necesita que exista.
    *  Si sólo falla el aviso, lo demás ya quedó y se dice así. */
@@ -120,8 +149,10 @@ export function useSubscriptionDialogs(
   const items = categories.data?.result ?? [];
   const closeForm = () => setIsFormOpen(false);
 
-  const dialogs = (
-    <>
+  return (
+    <SubscriptionDialogContext.Provider value={value}>
+      {children}
+
       <ResponsiveModal
         open={isFormOpen}
         onOpenChange={setIsFormOpen}
@@ -146,7 +177,13 @@ export function useSubscriptionDialogs(
             categories={items}
             subscription={subscription}
             draft={form.draft}
-            calendar={calendar}
+            calendar={
+              !calendar?.isConfigured
+                ? "off"
+                : calendar.connection && !calendar.connection.needsReconnect
+                  ? "connected"
+                  : "disconnected"
+            }
             onSubmit={(values) => void save(values)}
             onCancel={closeForm}
             isPending={isSaving}
@@ -176,22 +213,25 @@ export function useSubscriptionDialogs(
         isPending={remove.isPending}
         onConfirm={() => deleting && remove.mutate({ id: deleting.id })}
       />
-    </>
+    </SubscriptionDialogContext.Provider>
   );
+}
+
+/** Lo que trae "Volver recurrente" desde un gasto. */
+function draftFrom(params: URLSearchParams): SubscriptionDraft {
+  const amount = Number(params.get("monto"));
+  const on = params.get("dia") ?? "";
 
   return {
-    dialogs,
-    openCreate: useCallback(
-      (draft?: SubscriptionDraft) => open({ draft }),
-      [open],
-    ),
-    openEdit: useCallback(
-      (item: Subscription) => open({ subscription: item }),
-      [open],
-    ),
-    requestDelete: useCallback((item: Subscription) => {
-      setDeleting(item);
-      setIsDeleteOpen(true);
-    }, []),
+    name: params.get("nombre")?.slice(0, 60) ?? undefined,
+    amount: amount > 0 ? amount : undefined,
+    categoryId: params.get("categoria") ?? undefined,
+    on: isCivilDate(on) ? on : undefined,
   };
+}
+
+export function useSubscriptionDialog() {
+  const context = useContext(SubscriptionDialogContext);
+  if (!context) throw new Error("Falta <SubscriptionDialogProvider />");
+  return context;
 }

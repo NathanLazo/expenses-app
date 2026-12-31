@@ -14,6 +14,7 @@ import { type ListOrder, ListToolbar } from "~/components/common/list-toolbar";
 import { personName } from "~/components/common/member-avatar";
 import { ClientMenu, type ClientShare } from "~/components/income/client-menu";
 import { ClientsDialog } from "~/components/income/clients-dialog";
+import { useIncomeDialog } from "~/components/income/income-dialog-provider";
 import { IncomeHistoryPanel } from "~/components/income/income-history";
 import {
   type IncomeActions,
@@ -21,13 +22,11 @@ import {
   IncomeRow,
   netOf,
 } from "~/components/income/income-list";
-import { useIncomeDialogs } from "~/components/income/use-income-dialogs";
 import { Page } from "~/components/layout/page";
 import { usePeriod } from "~/components/providers/period-provider";
 import { Button } from "~/components/ui/button";
 import { useWorkspace } from "~/components/workspace/workspace-provider";
 import { useAppSettings } from "~/hooks/use-app-settings";
-import { useCreateParam } from "~/hooks/use-create-param";
 import { useFilterParam } from "~/hooks/use-filter-param";
 import { useSettled } from "~/hooks/use-settled";
 import {
@@ -137,10 +136,7 @@ function IncomeView({
   const [areClientsOpen, setAreClientsOpen] = useState(false);
   const [clientsSession, setClientsSession] = useState(0);
 
-  const { dialogs, openCreate, openEdit, requestDelete } = useIncomeDialogs(
-    clients ?? [],
-  );
-  useCreateParam(() => openCreate());
+  const { openCreate, openEdit, requestDelete } = useIncomeDialog();
 
   const shares = useMemo(
     () => sharesOf(history ?? [], clients ?? []),
@@ -390,7 +386,6 @@ function IncomeView({
         </>
       )}
 
-      {dialogs}
       <ClientsDialog
         key={clientsSession}
         open={areClientsOpen}

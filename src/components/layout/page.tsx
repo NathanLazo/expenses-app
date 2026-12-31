@@ -2,6 +2,7 @@
 
 import { ChevronRight, Lock, Plus } from "lucide-react";
 import Link from "next/link";
+import { createContext, useContext } from "react";
 
 import { PeriodControl } from "~/components/common/period-control";
 import {
@@ -35,6 +36,17 @@ type PageProps = {
   className?: string;
 };
 
+const LoadingContext = createContext(false);
+
+/**
+ * Para `loading.tsx`: la misma pantalla sin datos. Se desmonta cuando llega la
+ * página, así que su contenido no se puede tocar: nadie pierde lo que alcanzó a
+ * escribir. El encabezado sí responde.
+ */
+export const LoadingScreen = ({ children }: { children: React.ReactNode }) => (
+  <LoadingContext.Provider value={true}>{children}</LoadingContext.Provider>
+);
+
 /**
  * Página de la app: encabezado fijo de 52px y contenido. El nombre de la página
  * es la última miga; no se repite como título grande.
@@ -52,6 +64,7 @@ export function Page({
   className,
 }: PageProps) {
   const { canWrite } = useWorkspace();
+  const isLoadingScreen = useContext(LoadingContext);
   useRegisterPageAction(action);
 
   return (
@@ -104,6 +117,7 @@ export function Page({
         )}
       >
         <div
+          inert={isLoadingScreen}
           className={cn(
             "mx-auto flex w-full flex-1 flex-col",
             isNarrow ? "max-w-3xl" : "max-w-6xl",
