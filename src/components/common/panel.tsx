@@ -29,15 +29,17 @@ export function Panel({
       className={cn("surface flex min-w-0 flex-col", className)}
       {...props}
     >
-      <header className="flex min-h-12 shrink-0 items-center gap-1 px-4">
-        <h2 id={id} className="text-title truncate font-medium">
-          {title}
-        </h2>
-        {hint}
+      {/* Si el título y los controles no caben juntos, ellos bajan: el título
+          nunca se corta. */}
+      <header className="flex shrink-0 flex-wrap items-center gap-x-3 px-4 py-1">
+        <div className="flex min-h-10 min-w-0 grow items-center gap-1">
+          <h2 id={id} className="text-title truncate font-medium">
+            {title}
+          </h2>
+          {hint}
+        </div>
         {actions ? (
-          <div className="ml-auto flex shrink-0 items-center gap-2 pl-2">
-            {actions}
-          </div>
+          <div className="flex shrink-0 items-center gap-2">{actions}</div>
         ) : null}
       </header>
       {children}

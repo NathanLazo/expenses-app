@@ -11,6 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "~/components/ui/tooltip";
+import { isKeyboardDriven } from "~/lib/input-mode";
 
 export type ListOrder = "fecha" | "monto";
 
@@ -51,7 +52,13 @@ export function ListToolbar({
           onChange={(event) => onSearchChange(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "Escape") onSearchChange("");
+            // La lista ya se filtró al escribir: en un teléfono, "buscar" sólo
+            // quita el teclado de encima.
+            if (event.key === "Enter" && !isKeyboardDriven()) {
+              event.currentTarget.blur();
+            }
           }}
+          enterKeyHint="search"
           placeholder="Buscar"
           aria-label={searchLabel}
           className="h-8 border-transparent bg-transparent pr-1 pl-9 shadow-none dark:bg-transparent"

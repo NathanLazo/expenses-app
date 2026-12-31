@@ -687,6 +687,7 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
       <DatePillTracker
         animation={datePillAnimation}
         className={datePillClassName}
+        containerWidth={width}
         currentIndex={tooltipData?.index ?? 0}
         discreteInteraction={discreteInteraction}
         enabled={datePillEnabled}
@@ -725,6 +726,7 @@ export interface DatePillTrackerProps {
   labels: string[];
   currentIndex: number;
   xWithMargin: number;
+  containerWidth: number;
   discreteInteraction: boolean;
   springConfig?: SpringConfig;
   point?: Record<string, unknown>;
@@ -749,6 +751,7 @@ function DatePillTrackerInner({
   labels,
   currentIndex,
   xWithMargin,
+  containerWidth,
   discreteInteraction,
   springConfig,
   visible,
@@ -785,7 +788,9 @@ function DatePillTrackerInner({
       className="pointer-events-none absolute z-50 w-max"
       style={{
         left: discreteInteraction ? xWithMargin : animatedX,
-        transform: "translateX(-50%)",
+        // Zen Expenses: centered on the crosshair, but never past the chart's
+        // edge, where the panel would cut the last day's label.
+        transform: `translateX(clamp(${-xWithMargin}px, -50%, ${containerWidth - xWithMargin}px - 100%))`,
         bottom: 4,
       }}
     >

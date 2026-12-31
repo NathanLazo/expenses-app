@@ -296,7 +296,9 @@ function MoreLink({
       className="text-muted-foreground -mr-2 font-normal"
     >
       <Link href={href}>
-        {children}
+        {/* En un teléfono muy angosto basta la flecha: el título ya dice qué
+            sigue. */}
+        <span className="@max-xs:sr-only">{children}</span>
         <ArrowRight className="size-3.5" />
       </Link>
     </Button>

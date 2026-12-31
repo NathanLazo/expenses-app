@@ -31,6 +31,11 @@ export interface ChartAccessibilityOptions {
   table?: "hidden" | "toggle";
   /** Let the keyboard step through the points. Default: true, sparklines false */
   explorer?: boolean;
+  /**
+   * Zen Expenses: the point the keyboard starts on. Every figure here already
+   * reads "today" or the chosen month, so focus must not move it. Default: 0
+   */
+  startAt?: number;
   /** Series names by `dataKey`. Default: the key, spelled out. */
   names?: Record<string, string>;
   /** Field that names each row, when it isn't the chart's own axis key. */
@@ -255,6 +260,7 @@ export function useChartAccessibility({
             label={label}
             onFocusChange={onFocusChange}
             pointAtRef={pointAtRef}
+            startAt={options.startAt}
             startsAtEnd={startsAtEnd}
           />
         ) : null}
@@ -317,10 +323,12 @@ function PointExplorer({
   onFocusChange,
   pointAtRef,
   startsAtEnd = false,
+  startAt = startsAtEnd ? Number.POSITIVE_INFINITY : 0,
 }: {
   description: ChartDescription;
   label: string;
   pointAtRef: ChartPointAtRef;
+  startAt?: number;
 } & Pick<
   UseChartAccessibilityInput,
   "arrowSteps" | "onFocusChange" | "startsAtEnd"
@@ -328,7 +336,7 @@ function PointExplorer({
   const [index, setIndex] = useState<number | null>(null);
   const [isFocused, setIsFocused] = useState(false);
   const last = description.pointCount - 1;
-  const current = Math.min(index ?? (startsAtEnd ? last : 0), last);
+  const current = Math.max(0, Math.min(index ?? startAt, last));
   const text = description.describePoint(current);
 
   // Follows the text too: live data can change under a point that stays put.

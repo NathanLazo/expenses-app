@@ -83,6 +83,7 @@ export default function ForecastChart({
         className={cn("h-44 touch-pan-y @2xl:h-56", className)}
         accessibility={{
           label: "Cobros por mes, próximos 12 meses",
+          startAt: selected,
           names: { charged: "Cobrado", pending: "Por cobrar" },
           rowLabel: "Mes",
           formatValue: formatAmount,

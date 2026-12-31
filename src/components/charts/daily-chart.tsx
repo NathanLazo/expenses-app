@@ -74,6 +74,7 @@ export default function DailyChart({
       className={cn("h-44 touch-pan-y @2xl:h-56", className)}
       accessibility={{
         label: "Gasto por día",
+        startAt: days.filter(({ isFuture }) => !isFuture).length - 1,
         names: { variable: "Variable", recurring: "Recurrente" },
         rowLabel: "Día",
         formatValue: formatAmount,

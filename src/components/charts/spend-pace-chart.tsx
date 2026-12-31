@@ -78,6 +78,7 @@ export default function SpendPaceChart({
       style={{ aspectRatio: "auto", touchAction: "pan-y" }}
       accessibility={{
         label: "Gasto acumulado por día",
+        startAt: days.filter(({ actual }) => actual !== null).length - 1,
         names: {
           actual: names.actual,
           previous: names.previous ?? "",

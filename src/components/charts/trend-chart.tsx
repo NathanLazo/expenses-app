@@ -89,6 +89,7 @@ export default function TrendChart({
         className={cn("h-44 touch-pan-y @2xl:h-64", className)}
         accessibility={{
           label: "Ingresos y gastos por periodo",
+          startAt: selected,
           names: { income: "Ingresos netos", spent: "Gastos" },
           rowKey: "name",
           rowLabel: "Periodo",

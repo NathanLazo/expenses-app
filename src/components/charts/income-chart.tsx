@@ -88,6 +88,7 @@ export default function IncomeChart({
         className={cn("h-44 touch-pan-y @2xl:h-56", className)}
         accessibility={{
           label: "Ingresos netos por periodo",
+          startAt: selected,
           names: hasIva
             ? { own: "Neto sin IVA", iva: "IVA trasladado" }
             : { own: "Ingresos netos" },

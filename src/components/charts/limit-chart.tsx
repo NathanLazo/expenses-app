@@ -62,6 +62,7 @@ export default function LimitChart({
       className="h-28"
       accessibility={{
         label: "Gasto de la categoría por periodo",
+        startAt: cycles.length - 1,
         names: { within: "Dentro del límite", over: "Por encima" },
         rowKey: "name",
         rowLabel: "Periodo",
