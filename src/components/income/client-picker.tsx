@@ -2,7 +2,7 @@
 
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { Check, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { CHIP_CLASS } from "~/components/forms/chip";
 import { Button } from "~/components/ui/button";
@@ -42,6 +42,18 @@ export function ClientPicker({
   const [search, setSearch] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
+  // El buscador se va con el foco: lo recibe el cliente elegido en cuanto aparece
+  // en la lista, si nadie más lo tomó.
+  const chips = useRef<HTMLDivElement>(null);
+  const isReturning = useRef(false);
+  useLayoutEffect(() => {
+    if (!isReturning.current) return;
+    const chosen = chips.current?.querySelector<HTMLElement>("[data-state=on]");
+    if (!chosen) return;
+    isReturning.current = false;
+    if (document.activeElement?.contains(chosen)) chosen.focus();
+  });
+
   const sorted = useMemo(
     () => [...clients].sort((a, b) => b._count.incomes - a._count.incomes),
     [clients],
@@ -54,6 +66,7 @@ export function ClientPicker({
   const known = sorted.find((client) => fold(client.name) === fold(name));
 
   const pick = (id: string | null) => {
+    isReturning.current = search !== null;
     onValueChange(id);
     setSearch(null);
   };
@@ -98,6 +111,7 @@ export function ClientPicker({
         disabled={Boolean(disabled) || isCreating}
         className="flex flex-wrap gap-2"
         {...props}
+        ref={chips}
       >
         {visible.map(({ id, name: label, icon, color }) => (
           <ToggleGroup.Item

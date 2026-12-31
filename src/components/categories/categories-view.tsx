@@ -42,7 +42,11 @@ export function Categories() {
   const saved = categories.data?.result ?? null;
   // Por gasto y no por límite: escribir uno no debe mover las filas.
   const sorted = useMemo(
-    () => saved && [...saved].sort((a, b) => b.spent - a.spent),
+    () =>
+      saved &&
+      [...saved].sort(
+        (a, b) => b.spent - a.spent || a.name.localeCompare(b.name, "es"),
+      ),
     [saved],
   );
   // Vive junto a la consulta: al guardar, el valor nuevo y el fin de la edición
