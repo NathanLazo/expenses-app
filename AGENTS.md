@@ -80,7 +80,9 @@ Antes de dar por terminado un cambio: `pnpm typecheck` y `pnpm lint` en verde.
   misma acción es el botón + del teléfono y la tecla `N`. Al cambiar de periodo
   se conservan los datos anteriores, atenuados.
 - **Formularios:** se abren en `ResponsiveModal` y se cargan con `lazyForm`. Los
-  avisos de guardar y deshacer salen de `withToasts`.
+  avisos de guardar y deshacer salen de `withToasts`. Donde se revisa al salir
+  del campo (acceso y Configuración), el mensaje va en `Field` o `SettingRow`, que
+  le guardan su lugar: así no se corre el botón que se está presionando.
 - **Parámetros de una sola vez** (`?nuevo=1`, `?pago=listo`): `useUrlParam`.
 - **Diálogos de alta y edición:** un proveedor por entidad
   (`*-dialog-provider.tsx`) en el `layout.tsx` de su sección, nunca dentro de la
