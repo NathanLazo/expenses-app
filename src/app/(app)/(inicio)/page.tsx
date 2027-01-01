@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Dashboard } from "~/components/dashboard/dashboard";
 import { buildCycleSeries } from "~/lib/cycles";
 import { buildRouteMetadata } from "~/lib/seo";
-import { api, HydrateClient } from "~/trpc/server";
+import { api, HydrateClient, readSettings } from "~/trpc/server";
 
 export const metadata: Metadata = {
   ...buildRouteMetadata({
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const { result: settings } = await api.useSettings.get();
+  const settings = await readSettings();
 
   // Sin zona guardada, el periodo sale del reloj del navegador y no se puede
   // adelantar la consulta desde aquí.

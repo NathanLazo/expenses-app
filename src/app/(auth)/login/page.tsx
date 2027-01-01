@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { signInErrorMessage } from "~/lib/auth-errors";
+import { readGuest } from "~/app/(auth)/guest";
 import { safeReturnTo } from "~/lib/return-to";
 import { buildRouteMetadata } from "~/lib/seo";
 import { auth } from "~/server/auth";
-import { signInMethods } from "~/server/auth/config";
+import { isEmailConfigured } from "~/server/email/messages";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = buildRouteMetadata({
@@ -18,20 +18,16 @@ export const metadata: Metadata = buildRouteMetadata({
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<{ volver?: string | string[] }>;
 }) {
-  const { volver, error, type } = await searchParams;
-  const returnTo = safeReturnTo(volver);
-
+  const returnTo = safeReturnTo((await searchParams).volver);
   if (await auth()) redirect(returnTo);
 
   return (
     <LoginForm
-      methods={signInMethods}
+      guest={await readGuest(returnTo)}
       returnTo={returnTo}
-      isInvited={returnTo.startsWith("/invite/")}
-      linkSent={type === "email"}
-      error={typeof error === "string" ? signInErrorMessage(error) : null}
+      canReset={isEmailConfigured()}
     />
   );
 }

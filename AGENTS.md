@@ -42,7 +42,7 @@ Antes de dar por terminado un cambio: `pnpm typecheck` y `pnpm lint` en verde.
 | Ruta | Qué vive ahí |
 | --- | --- |
 | `src/app/(app)` | Pantallas con sesión y espacio. `page.tsx` precarga y monta una vista de `src/components/<módulo>`. |
-| `src/app/(auth)` | Acceso, alta de un espacio e invitación. |
+| `src/app/(auth)` | Entrar, registrarse, recuperar la contraseña, alta de un espacio e invitación. |
 | `src/components/<módulo>` | Vista de cada pantalla: `dashboard`, `expenses`, `subscriptions`, `income`, `categories`, `reports`, `chat`, `settings`. |
 | `src/components/layout` | Shell: `Page`, sidebar, barra móvil, paleta ⌘K y atajos. |
 | `src/components/common` | Piezas de producto: `HeroPanel`, `Panel`, `Stat`, `EmptyState`, `ErrorState`, `InfoHint`, filas de lista. |
@@ -64,6 +64,11 @@ Antes de dar por terminado un cambio: `pnpm typecheck` y `pnpm lint` en verde.
   valida con `isOkResult` de `src/lib/api-types.ts`. Sigue ese patrón al agregar
   procedimientos: el sobre lo arma `respond` de `src/server/api/contract.ts` y
   los servicios lanzan `DomainError`.
+- **Acceso:** correo y contraseña. `src/server/auth/accounts.ts` comprueba quién
+  es y `openSession` abre la sesión. Auth.js sólo la lee y la cierra: su
+  proveedor de contraseñas no funciona con sesiones en la base. Quien opera la
+  plataforma se reconoce con `isPlatformOwner`, nunca sólo por su correo: nadie
+  comprueba que un correo sea de quien lo registró.
 - **Alcance:** el espacio sale siempre de la sesión (`viewer`), nunca de la
   entrada, y va en el `where` de toda lectura y escritura. Lo ajeno responde 404.
   Escribir pide además `access.canWrite`.
@@ -75,7 +80,10 @@ Antes de dar por terminado un cambio: `pnpm typecheck` y `pnpm lint` en verde.
   misma acción es el botón + del teléfono y la tecla `N`. Al cambiar de periodo
   se conservan los datos anteriores, atenuados.
 - **Formularios:** se abren en `ResponsiveModal` y se cargan con `lazyForm`. Los
-  avisos de guardar y deshacer salen de `withToasts`.
+  avisos de guardar y deshacer salen de `withToasts`. Donde se revisa al salir
+  del campo (acceso y Configuración), el mensaje va en `Field`, `SettingRow` o
+  `HelpLine`, que le guardan su lugar: así no se corre el botón que se está
+  presionando.
 - **Parámetros de una sola vez** (`?nuevo=1`, `?pago=listo`): `useUrlParam`.
 - **Diálogos de alta y edición:** un proveedor por entidad
   (`*-dialog-provider.tsx`) en el `layout.tsx` de su sección, nunca dentro de la

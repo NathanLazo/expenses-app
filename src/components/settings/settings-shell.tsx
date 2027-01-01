@@ -11,6 +11,7 @@ const SECTIONS = [
   { href: "/settings", label: "General" },
   { href: "/settings/members", label: "Personas" },
   { href: BILLING, label: "Plan" },
+  { href: "/settings/account", label: "Cuenta" },
 ] as const;
 
 /** Vive en el layout para que el indicador se deslice al cambiar de sección. */

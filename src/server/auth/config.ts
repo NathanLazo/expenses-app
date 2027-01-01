@@ -1,143 +1,69 @@
 import "server-only";
 
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import type { DefaultSession, NextAuthConfig } from "next-auth";
-import type { Provider } from "next-auth/providers";
-import Google from "next-auth/providers/google";
-import Resend from "next-auth/providers/resend";
-import { headers } from "next/headers";
+import type { NextAuthConfig } from "next-auth";
 
 import { env } from "~/env";
-import { fingerprint, hasRoom, HOUR, MINUTE } from "~/server/counters";
+import { isPlatformOwner } from "~/server/billing/config";
 import { db } from "~/server/db";
-import { sendMagicLink } from "~/server/email/messages";
+import { SESSION_COOKIE, SESSION_DAYS } from "./session";
 
 declare module "next-auth" {
-  interface Session extends DefaultSession {
+  interface Session {
     sessionId: string;
     activeWorkspaceId: string | null;
     user: {
       id: string;
       email: string;
       name: string | null;
-      image: string | null;
+      isPlatformOwner: boolean;
     };
   }
 }
 
-/** Columnas propias de la tabla `sessions` que el adaptador lee completas. */
-type SessionRow = { id: string; activeWorkspaceId: string | null };
-
-/** Auth.js mide en segundos. */
-const DAY = 24 * 60 * 60;
-const MAGIC_LINK_MAX_AGE = DAY;
-
-const providers: Provider[] = [];
-
-if (env.AUTH_GOOGLE_ID && env.AUTH_GOOGLE_SECRET) {
-  providers.push(
-    Google({
-      clientId: env.AUTH_GOOGLE_ID,
-      clientSecret: env.AUTH_GOOGLE_SECRET,
-      // Quien entró primero con enlace por correo y luego con Google es la
-      // misma persona. Es seguro porque `signIn` exige que Google haya
-      // verificado ese correo.
-      allowDangerousEmailAccountLinking: true,
-      // No se guarda ningún token: para iniciar sesión no hacen falta.
-      account: () => undefined,
-    }),
-  );
-}
-
-if (env.RESEND_API_KEY && env.EMAIL_FROM) {
-  providers.push(
-    Resend({
-      apiKey: env.RESEND_API_KEY,
-      from: env.EMAIL_FROM,
-      maxAge: MAGIC_LINK_MAX_AGE,
-      sendVerificationRequest: ({ identifier, url }) =>
-        sendMagicLink({ to: identifier, url }),
-    }),
-  );
-}
-
-/** Qué formas de entrar ofrece la pantalla de acceso. */
-export const signInMethods = {
-  google: Boolean(env.AUTH_GOOGLE_ID && env.AUTH_GOOGLE_SECRET),
-  email: Boolean(env.RESEND_API_KEY && env.EMAIL_FROM),
+/** El adaptador lee las filas completas, pero sus tipos no traen las columnas
+ *  propias. */
+type Rows = {
+  session: { id: string; activeWorkspaceId: string | null };
+  user: { isPlatformOwner: boolean };
 };
 
+/** Auth.js mide en segundos. */
+const SESSION_AGE = SESSION_DAYS * 24 * 60 * 60;
+
 /**
- * Por correo, para que nadie use el formulario para llenarle la bandeja a otra
- * persona. Por IP, para que no lo use contra muchas a la vez; con margen, porque
- * una oficina entera sale por la misma.
+ * Auth.js lee y cierra la sesión. No lleva proveedores: el suyo para
+ * contraseñas no funciona con sesiones en la base, y de ellas dependen cerrar
+ * una sesión robada y que cada dispositivo recuerde su espacio. Quien abre la
+ * sesión es `openSession`.
  */
-async function canSendMagicLink(email: string) {
-  const forwarded = (await headers()).get("x-forwarded-for");
-  const ip = forwarded?.split(",")[0]?.trim();
-
-  const rooms = await Promise.all([
-    hasRoom(db, {
-      key: `login:email:${fingerprint(email.toLowerCase())}`,
-      limit: 3,
-      window: 10 * MINUTE,
-    }),
-    ip
-      ? hasRoom(db, {
-          key: `login:ip:${fingerprint(ip)}`,
-          limit: 20,
-          window: HOUR,
-        })
-      : true,
-  ]);
-  return rooms.every(Boolean);
-}
-
 export const authConfig = {
   adapter: PrismaAdapter(db),
-  providers,
+  providers: [],
   secret: env.AUTH_SECRET,
-  session: { strategy: "database", maxAge: 30 * DAY, updateAge: DAY },
-  pages: {
-    signIn: "/login",
-    // Auth.js le agrega `?provider=resend&type=email`; la pantalla de acceso lo
-    // reconoce y muestra "revisa tu correo".
-    verifyRequest: "/login",
-    error: "/login",
+  session: {
+    strategy: "database",
+    maxAge: SESSION_AGE,
+    // Igual a su duración para que no se renueve: la cookie no lo haría.
+    updateAge: SESSION_AGE,
   },
+  cookies: { sessionToken: SESSION_COOKIE },
   callbacks: {
-    async signIn({ user, account, profile, email }) {
-      if (account?.provider === "google") {
-        return profile?.email_verified === true;
-      }
-
-      if (email?.verificationRequest) {
-        if (!user.email) return false;
-        if (!(await canSendMagicLink(user.email))) {
-          return "/login?error=Limite";
-        }
-      }
-
-      return true;
-    },
-
-    /**
-     * Lo que sale de aquí es lo que responde `/api/auth/session` al navegador.
-     * Se arma campo por campo porque `session` trae la fila completa, incluido
-     * `sessionToken`: devolverla dejaría la cookie httpOnly legible desde JS.
-     */
-    session({ session, user }) {
-      const row = session as unknown as SessionRow;
+    /** Campo por campo: `session` y `user` traen las filas completas, con el
+     *  token y la contraseña cifrada. */
+    session(params) {
+      const { session, user } = params;
+      const rows = params as unknown as Rows;
 
       return {
         expires: session.expires,
-        sessionId: row.id,
-        activeWorkspaceId: row.activeWorkspaceId,
+        sessionId: rows.session.id,
+        activeWorkspaceId: rows.session.activeWorkspaceId,
         user: {
           id: user.id,
           email: user.email,
           name: user.name ?? null,
-          image: user.image ?? null,
+          isPlatformOwner: isPlatformOwner({ ...user, ...rows.user }),
         },
       };
     },

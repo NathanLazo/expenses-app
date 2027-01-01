@@ -70,6 +70,7 @@ export function Members() {
             <MemberRow
               key={member.id}
               member={member}
+              pendingCount={invitations.length}
               onRemove={() => setLeaving(member)}
             />
           ))}
@@ -81,14 +82,18 @@ export function Members() {
             </h3>
             <ul className="divide-y border-t">
               {invitations.map((invitation) => (
-                <InvitationRow key={invitation.id} invitation={invitation} />
+                <InvitationRow key={invitation.email} invitation={invitation} />
               ))}
             </ul>
           </>
         ) : null}
       </Panel>
 
-      <RemoveDialog member={leaving} onClose={() => setLeaving(null)} />
+      <RemoveDialog
+        member={leaving}
+        pendingCount={invitations.length}
+        onClose={() => setLeaving(null)}
+      />
     </>
   );
 }
@@ -129,24 +134,34 @@ function SeatMeter({
 
 function MemberRow({
   member,
+  pendingCount,
   onRemove,
 }: {
   member: Member;
+  pendingCount: number;
   onRemove: () => void;
 }) {
   const { canManage, isOwner } = useWorkspace();
   const name = personName(member);
 
   const updateRole = api.useMembers.updateRole.useMutation();
-  const changeRole = (role: Role, undoTo?: Role): void =>
+  const changeRole = (role: Role, undoTo?: Role): void => {
+    const cancelsInvitations = member.role === "ADMIN" && pendingCount > 0;
+    const done = `${name} ahora es ${ROLE_LABELS[role].toLowerCase()}`;
+
     updateRole.mutate(
       { userId: member.id, role },
       withToasts({
-        success: `${name} ahora es ${ROLE_LABELS[role].toLowerCase()}`,
+        success: cancelsInvitations
+          ? `${done} y se cancelaron las invitaciones pendientes`
+          : done,
         error: "No se pudo cambiar el rol",
-        undo: undoTo && (() => changeRole(undoTo)),
+        // Deshacer no regresaría los enlaces cancelados.
+        undo:
+          undoTo && !cancelsInvitations ? () => changeRole(undoTo) : undefined,
       }),
     );
+  };
 
   const canChangeRole = isOwner && member.role !== "OWNER";
   const canRemove =
@@ -228,7 +243,7 @@ function RowMenuTrigger({ label }: { label: string }) {
 }
 
 function InvitationRow({ invitation }: { invitation: Invitation }) {
-  const { canManage, canWrite, isOwner } = useWorkspace();
+  const { canWrite } = useWorkspace();
   const { timeZone } = useAppSettings();
   const { today } = usePeriod();
   const { email, role, url, isExpired, expiresAt } = invitation;
@@ -247,7 +262,6 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
     }),
   );
   const isPending = resend.isPending || revoke.isPending;
-  const canResend = canWrite && (isOwner || role !== "ADMIN");
 
   return (
     <li className={cn(ROW_CLASS, revoke.isPending && "opacity-60")}>
@@ -272,9 +286,10 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
                 : `vence en ${days} días`}
         </p>
       </div>
-      {canManage ? (
+      {/* Sin enlace, esta invitación no la puede tocar quien mira. */}
+      {url ? (
         <>
-          {isExpired && canResend ? (
+          {isExpired && canWrite ? (
             <Button
               variant="outline"
               size="sm"
@@ -289,7 +304,7 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
           <DropdownMenu>
             <RowMenuTrigger label={`Acciones de la invitación a ${email}`} />
             <DropdownMenuContent align="end">
-              {isExpired || !canResend ? null : (
+              {isExpired || !canWrite ? null : (
                 <DropdownMenuItem
                   disabled={isPending}
                   onSelect={() => resend.mutate({ email, role })}
@@ -301,7 +316,7 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
               <DropdownMenuItem
                 variant="destructive"
                 disabled={isPending}
-                onSelect={() => revoke.mutate({ id: invitation.id })}
+                onSelect={() => revoke.mutate({ email })}
               >
                 <X />
                 Cancelar invitación
@@ -316,9 +331,11 @@ function InvitationRow({ invitation }: { invitation: Invitation }) {
 
 function RemoveDialog({
   member,
+  pendingCount,
   onClose,
 }: {
   member: Member | null;
+  pendingCount: number;
   onClose: () => void;
 }) {
   // El diálogo se cierra con una animación: conserva el nombre mientras sale.
@@ -341,8 +358,8 @@ function RemoveDialog({
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={last ? `¿Quitar a ${personName(last)}?` : ""}
       description={
-        last?.role === "ADMIN"
-          ? "Deja de ver el espacio de inmediato y se cancelan las invitaciones que mandó. Lo que registró se queda."
+        last?.role === "ADMIN" && pendingCount > 0
+          ? "Deja de ver el espacio de inmediato y se cancelan las invitaciones pendientes. Lo que registró se queda."
           : "Deja de ver el espacio de inmediato. Lo que registró se queda."
       }
       confirmLabel="Quitar"

@@ -7,7 +7,6 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu";
@@ -25,8 +24,8 @@ const members = (count: number) =>
 
 /** Espacio activo y cambio de espacio, arriba del menú lateral. */
 export function WorkspaceMenu() {
-  const { workspace, workspaces, invitations, canManage } = useWorkspace();
-  const { switchTo, join, isPending } = useWorkspaceActions();
+  const { workspace, workspaces, canManage } = useWorkspace();
+  const { switchTo, isPending } = useWorkspaceActions();
   const current = workspaces.find(({ id }) => id === workspace.id);
 
   return (
@@ -45,9 +44,7 @@ export function WorkspaceMenu() {
                   {workspace.name}
                 </span>
                 <span className="text-muted-foreground truncate text-xs">
-                  {invitations.length > 0
-                    ? "Tienes una invitación"
-                    : members(current?.memberCount ?? 1)}
+                  {members(current?.memberCount ?? 1)}
                 </span>
               </span>
               <ChevronsUpDown className="text-muted-foreground" />
@@ -75,33 +72,6 @@ export function WorkspaceMenu() {
                 ) : null}
               </DropdownMenuItem>
             ))}
-
-            {invitations.length > 0 ? (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
-                  Invitaciones
-                </DropdownMenuLabel>
-                {invitations.map((invitation) => (
-                  <DropdownMenuItem
-                    key={invitation.id}
-                    disabled={isPending}
-                    onSelect={() => join(invitation.id)}
-                  >
-                    <WorkspaceMark
-                      name={invitation.workspaceName}
-                      className="size-6 text-xs"
-                    />
-                    <span className="min-w-0 flex-1 truncate">
-                      {invitation.workspaceName}
-                    </span>
-                    <span className="text-muted-foreground text-xs">
-                      Unirme
-                    </span>
-                  </DropdownMenuItem>
-                ))}
-              </>
-            ) : null}
 
             <DropdownMenuSeparator />
             {canManage ? (

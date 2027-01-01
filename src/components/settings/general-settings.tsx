@@ -77,14 +77,6 @@ function ReadOnlyValue({ children }: { children: React.ReactNode }) {
   return <p className="text-ui font-medium @2xl:text-right">{children}</p>;
 }
 
-function FieldError({ id, children }: { id: string; children: string | null }) {
-  return children ? (
-    <p id={id} role="alert" className="text-destructive text-ui mt-2">
-      {children}
-    </p>
-  ) : null;
-}
-
 function NameSetting() {
   const id = useId();
   const { workspace } = useWorkspace();
@@ -101,20 +93,23 @@ function NameSetting() {
   );
 
   return (
-    <SettingRow label="Nombre" htmlFor={canEdit ? id : undefined}>
+    <SettingRow
+      label="Nombre"
+      description="Aparece en el menú y en las invitaciones."
+      problem={error}
+      htmlFor={canEdit ? id : undefined}
+      descriptionId={`${id}-ayuda`}
+    >
       {canEdit ? (
-        <>
-          <Input
-            id={id}
-            maxLength={40}
-            autoComplete="off"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${id}-error` : undefined}
-            onChange={(event) => onValueChange(event.target.value)}
-            {...field}
-          />
-          <FieldError id={`${id}-error`}>{error}</FieldError>
-        </>
+        <Input
+          id={id}
+          maxLength={40}
+          autoComplete="off"
+          aria-invalid={error ? true : undefined}
+          aria-describedby={`${id}-ayuda`}
+          onChange={(event) => onValueChange(event.target.value)}
+          {...field}
+        />
       ) : (
         <ReadOnlyValue>{workspace.name}</ReadOnlyValue>
       )}
@@ -250,19 +245,17 @@ function BudgetSetting() {
           ? `Son ${formatAmount(monthlyBudget / totalDays)} al día.`
           : "Vacío, no hay límite contra el cual comparar."
       }
+      problem={error}
       htmlFor={canEdit ? id : undefined}
       descriptionId={`${id}-ayuda`}
     >
       {canEdit ? (
-        <>
-          <MoneyInput
-            id={id}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? `${id}-error` : `${id}-ayuda`}
-            {...field}
-          />
-          <FieldError id={`${id}-error`}>{error}</FieldError>
-        </>
+        <MoneyInput
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={`${id}-ayuda`}
+          {...field}
+        />
       ) : (
         <ReadOnlyValue>
           {monthlyBudget ? formatAmount(monthlyBudget) : "Sin límite"}

@@ -1,16 +1,20 @@
 "use client";
 
-import { ArrowLeft, Archive, Loader2 } from "lucide-react";
+import {
+  Archive,
+  ArrowLeft,
+  Loader2,
+  type LucideIcon,
+  Mail,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 
-import { signOutAction } from "~/app/(auth)/login/actions";
 import { useStones } from "~/components/auth/auth-scene";
 import { SceneHeader } from "~/components/auth/scene-layout";
+import { Field, fieldProps } from "~/components/forms/field";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -18,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "~/components/ui/select";
+import { useSignOut } from "~/hooks/use-sign-out";
 import { isOkResult } from "~/lib/api-types";
 import { CURRENCIES, type CurrencyCode } from "~/lib/format";
 import { leaveTo } from "~/lib/leave";
@@ -38,7 +43,7 @@ type OnboardingFormProps = {
   email: string;
   hasWorkspace: boolean;
   legacy: Onboarding["legacy"];
-  invitations: Onboarding["invitations"];
+  isInvited: Onboarding["isInvited"];
   hasTrial: boolean;
 };
 
@@ -50,13 +55,13 @@ export function OnboardingForm({
   email,
   hasWorkspace,
   legacy,
-  invitations,
+  isInvited,
   hasTrial,
 }: OnboardingFormProps) {
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState<CurrencyCode>("MXN");
   const [timeZone, setTimeZone] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   // La zona sólo se conoce en el navegador; leerla al renderizar rompería la
   // hidratación.
@@ -72,16 +77,17 @@ export function OnboardingForm({
 
   const create = api.useWorkspaces.create.useMutation({
     onSuccess: (data) => {
-      if (!isOkResult(data)) {
-        setError(data.message);
-        return;
-      }
+      if (!isOkResult(data)) return;
       completeStack();
       leaveTo("/");
     },
-    onError: () => setError("No se pudo crear el espacio. Inténtalo de nuevo."),
   });
   const isLeaving = create.isPending || create.data?.status === 200;
+  const failure = create.isError
+    ? "No se pudo crear. Inténtalo de nuevo."
+    : isLeaving
+      ? null
+      : create.data?.message;
 
   return (
     <div className="space-y-8">
@@ -98,19 +104,21 @@ export function OnboardingForm({
         puedes invitar a más personas.
       </SceneHeader>
 
-      {invitations.length > 0 ? (
-        <InvitationList invitations={invitations} />
+      {isInvited ? (
+        <Note icon={Mail}>
+          Te invitaron a un espacio. Para unirte, abre el enlace que te
+          mandaron.
+        </Note>
       ) : null}
 
       <form
-        className="space-y-5"
+        className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
           if (!name.trim()) {
-            setError("Ponle un nombre al espacio");
+            setProblem("Ponle un nombre al espacio");
             return;
           }
-          setError(null);
           create.mutate({
             name: name.trim(),
             currency,
@@ -118,10 +126,9 @@ export function OnboardingForm({
           });
         }}
       >
-        <div className="space-y-2">
-          <Label htmlFor="nombre">Nombre del espacio</Label>
+        <Field id="nombre" label="Nombre del espacio" problem={problem}>
           <Input
-            id="nombre"
+            {...fieldProps("nombre", problem)}
             autoFocus
             autoComplete="off"
             maxLength={40}
@@ -130,32 +137,28 @@ export function OnboardingForm({
             value={name}
             onChange={(event) => {
               setName(event.target.value);
-              setError(null);
+              setProblem(null);
             }}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "nombre-error" : undefined}
           />
-          {error ? (
-            <p
-              id="nombre-error"
-              role="alert"
-              className="text-destructive text-ui"
-            >
-              {error}
-            </p>
-          ) : null}
-        </div>
+        </Field>
 
-        <div className="space-y-2">
-          <Label htmlFor="moneda">Moneda</Label>
+        <Field
+          id="moneda"
+          label="Moneda"
+          problem={null}
+          help={
+            timeZone
+              ? `Los días se cuentan con la hora de ${timeZoneCity(timeZone)}.`
+              : null
+          }
+        >
           <Select
             value={currency}
             onValueChange={(value) => setCurrency(value as CurrencyCode)}
           >
             <SelectTrigger
-              id="moneda"
+              {...fieldProps("moneda", null)}
               className="w-full text-base data-[size=default]:h-11"
-              aria-describedby="moneda-ayuda"
             >
               <SelectValue />
             </SelectTrigger>
@@ -167,29 +170,18 @@ export function OnboardingForm({
               ))}
             </SelectContent>
           </Select>
-          <p
-            id="moneda-ayuda"
-            className="text-muted-foreground text-ui min-h-5 text-pretty"
-          >
-            {timeZone
-              ? `Los días se cuentan con la hora de ${timeZoneCity(timeZone)}.`
-              : null}
-          </p>
-        </div>
+        </Field>
 
         {legacy ? (
-          <div className="bg-muted text-ui flex items-start gap-3 rounded-lg p-3">
-            <Archive className="text-muted-foreground mt-0.5 size-4 shrink-0" />
-            <p>
-              Aquí se guardará lo que ya tenías:{" "}
-              {[
-                plural(legacy.expenses, "gasto", "gastos"),
-                plural(legacy.incomes, "ingreso", "ingresos"),
-                plural(legacy.categories, "categoría", "categorías"),
-              ].join(", ")}
-              .
-            </p>
-          </div>
+          <Note icon={Archive}>
+            Aquí se guardará lo que ya tenías:{" "}
+            {[
+              plural(legacy.expenses, "gasto", "gastos"),
+              plural(legacy.incomes, "ingreso", "ingresos"),
+              plural(legacy.categories, "categoría", "categorías"),
+            ].join(", ")}
+            .
+          </Note>
         ) : null}
 
         <div className="space-y-3">
@@ -203,11 +195,18 @@ export function OnboardingForm({
               <Loader2 className="absolute right-4 animate-spin" />
             ) : null}
           </Button>
-          {hasTrial ? (
-            <p className="text-muted-foreground text-ui text-center">
-              {TRIAL_DAYS} días gratis, sin tarjeta.
-            </p>
-          ) : null}
+          {/* Alto fijo: en escritorio la columna va centrada y se movería toda. */}
+          <div className="text-ui min-h-5 text-center">
+            {failure ? (
+              <p key="failure" role="alert" className="text-destructive">
+                {failure}
+              </p>
+            ) : hasTrial ? (
+              <p className="text-muted-foreground">
+                {TRIAL_DAYS} días gratis, sin tarjeta.
+              </p>
+            ) : null}
+          </div>
         </div>
       </form>
 
@@ -230,81 +229,35 @@ export function OnboardingForm({
   );
 }
 
-export function SignedInAs({ email }: { email: string }) {
+function Note({
+  icon: Icon,
+  children,
+}: {
+  icon: LucideIcon;
+  children: React.ReactNode;
+}) {
   return (
-    <form
-      action={signOutAction}
-      className="text-muted-foreground text-ui flex flex-wrap items-center gap-x-1"
-    >
+    <div className="bg-muted text-ui flex items-start gap-3 rounded-lg p-3">
+      <Icon className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+      <p className="text-pretty">{children}</p>
+    </div>
+  );
+}
+
+function SignedInAs({ email }: { email: string }) {
+  const { signOut, isPending } = useSignOut();
+  return (
+    <p className="text-muted-foreground text-ui flex flex-wrap items-center gap-x-1">
       Entraste como
       <span className="text-foreground wrap-anywhere">{email}</span>
       <button
-        type="submit"
+        type="button"
+        disabled={isPending}
+        onClick={signOut}
         className="hover:text-foreground focus-visible:ring-ring/50 rounded-sm underline underline-offset-4 transition-colors outline-none focus-visible:ring-[3px]"
       >
         Usar otra cuenta
       </button>
-    </form>
-  );
-}
-
-function InvitationList({
-  invitations,
-}: {
-  invitations: Onboarding["invitations"];
-}) {
-  const [items, setItems] = useState(invitations);
-  const accept = api.useMembers.acceptInvitation.useMutation({
-    onSuccess: (data) => {
-      if (isOkResult(data)) leaveTo("/");
-      else toast.error(data.message);
-    },
-    onError: () => toast.error("No se pudo aceptar la invitación"),
-  });
-  const decline = api.useMembers.declineInvitation.useMutation({
-    onSuccess: (data, { id }) => {
-      if (!isOkResult(data)) {
-        toast.error(data.message);
-        return;
-      }
-      setItems((current) => current.filter((item) => item.id !== id));
-    },
-    onError: () => toast.error("No se pudo rechazar la invitación"),
-  });
-  const isPending = accept.isPending || decline.isPending;
-
-  if (items.length === 0) return null;
-
-  return (
-    <section aria-label="Invitaciones" className="divide-y rounded-lg border">
-      {items.map((invitation) => (
-        <div key={invitation.id} className="space-y-3 p-4">
-          <p className="text-ui">
-            <span className="font-medium">
-              {invitation.inviterName ?? "Alguien"}
-            </span>{" "}
-            te invitó a{" "}
-            <span className="font-medium">{invitation.workspaceName}</span>
-          </p>
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              disabled={isPending}
-              onClick={() => accept.mutate({ id: invitation.id })}
-            >
-              Unirme
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={isPending}
-              onClick={() => decline.mutate({ id: invitation.id })}
-            >
-              Rechazar
-            </Button>
-          </div>
-        </div>
-      ))}
-    </section>
+    </p>
   );
 }

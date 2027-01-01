@@ -1,3 +1,4 @@
+import { HelpLine } from "~/components/forms/help-line";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
@@ -5,6 +6,8 @@ import { cn } from "~/lib/utils";
 type SettingRowProps = {
   label: string;
   description?: React.ReactNode;
+  /** Lo que hay que corregir, en lugar de la descripción. */
+  problem?: string | null;
   /** El campo que nombra la etiqueta. Sin él, la fila es sólo texto. */
   htmlFor?: string;
   descriptionId?: string;
@@ -17,6 +20,7 @@ type SettingRowProps = {
 export function SettingRow({
   label,
   description,
+  problem,
   htmlFor,
   descriptionId,
   children,
@@ -31,19 +35,20 @@ export function SettingRow({
     >
       <div className="min-w-0 space-y-1">
         {htmlFor ? (
-          <Label htmlFor={htmlFor} className="text-ui">
+          <Label htmlFor={htmlFor} className="text-ui leading-none">
             {label}
           </Label>
         ) : (
           <p className="text-ui leading-none font-medium">{label}</p>
         )}
         {description ? (
-          <p
-            id={descriptionId}
-            className="text-muted-foreground text-ui text-pretty"
-          >
-            {description}
-          </p>
+          <HelpLine id={descriptionId} help={description}>
+            {problem ? (
+              <span role="alert" className="text-destructive">
+                {problem}
+              </span>
+            ) : null}
+          </HelpLine>
         ) : null}
       </div>
       <div className="min-w-0">{children}</div>

@@ -10,7 +10,7 @@ import {
 } from "~/server/api/trpc";
 import { deleteReceipts } from "~/server/blob";
 import { removeReminderEvents } from "~/server/calendar/service";
-import { listMyInvitations } from "~/server/workspace/members";
+import { hasInvitation } from "~/server/workspace/members";
 import {
   createWorkspace,
   deleteWorkspace,
@@ -29,16 +29,14 @@ export const useWorkspaces = createTRPCRouter({
    *  en cada procedimiento. */
   getSession: protectedProcedure.query(({ ctx }) =>
     respond({ ok: "Sesión", error: "No se pudo leer la sesión" }, async () => {
-      const [viewer, workspaces, invitations] = await Promise.all([
+      const [viewer, workspaces] = await Promise.all([
         ctx.getViewer(),
         listWorkspaces(ctx.db, ctx.session.user.id),
-        listMyInvitations(ctx.db, ctx.session),
       ]);
 
       return {
         user: ctx.session.user,
         workspaces,
-        invitations,
         current: viewer && {
           id: viewer.workspaceId,
           name: viewer.workspaceName,
@@ -54,11 +52,11 @@ export const useWorkspaces = createTRPCRouter({
     respond(
       { ok: "Bienvenida", error: "No se pudo preparar la bienvenida" },
       async () => {
-        const [legacy, invitations] = await Promise.all([
+        const [legacy, isInvited] = await Promise.all([
           findLegacyData(ctx.db, ctx.session),
-          listMyInvitations(ctx.db, ctx.session),
+          hasInvitation(ctx.db, ctx.session),
         ]);
-        return { legacy, invitations };
+        return { legacy, isInvited };
       },
     ),
   ),

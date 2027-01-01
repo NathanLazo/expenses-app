@@ -1,11 +1,12 @@
 "use client";
 
-import { ChevronsUpDown, Keyboard, LogOut } from "lucide-react";
+import { ChevronsUpDown, Keyboard, LogOut, UserRound } from "lucide-react";
 import { useTheme } from "next-themes";
+import Link from "next/link";
 
 import { MemberAvatar, personName } from "~/components/common/member-avatar";
 import { useCommandMenu } from "~/components/layout/command-menu";
-import { useSignOut } from "~/components/layout/use-sign-out";
+import { useSignOut } from "~/hooks/use-sign-out";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -72,6 +73,12 @@ export function AccountMenu() {
               ))}
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/settings/account">
+                <UserRound />
+                Tu cuenta
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={openShortcuts}>
               <Keyboard />
               Atajos de teclado

@@ -3,7 +3,6 @@ import type { Session } from "next-auth";
 
 import { MAX_OWNED_WORKSPACES, TRIAL_DAYS } from "~/lib/plan";
 import { DomainError, notFound } from "~/server/api/contract";
-import { isPlatformOwner } from "~/server/billing/config";
 import { hasLiveSubscription } from "~/server/billing/service";
 import type { Viewer, WorkspaceRole } from "./viewer";
 
@@ -50,7 +49,7 @@ export async function listWorkspaces(db: PrismaClient, userId: string) {
  * que opera la plataforma, y sólo si todavía no tiene un espacio propio.
  */
 export async function findLegacyData(db: PrismaClient, session: Session) {
-  if (!isPlatformOwner(session.user.email)) return null;
+  if (!session.user.isPlatformOwner) return null;
 
   const owned = await db.workspace.count({
     where: { ownerId: session.user.id },

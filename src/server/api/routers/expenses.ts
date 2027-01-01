@@ -1,3 +1,4 @@
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { accentVariants, words } from "~/lib/search-match";
@@ -15,8 +16,8 @@ import { assertReceipt, requireCategory } from "~/server/ledger/access";
 /** Lo que cualquier lista de gastos necesita para pintar una fila. */
 export const expenseInclude = {
   category: true,
-  createdBy: { select: { id: true, name: true, image: true } },
-} as const;
+  createdBy: { select: { id: true, name: true } },
+} satisfies Prisma.ExpenseInclude;
 
 const SEARCH_RESULTS = 6;
 const MAX_SEARCH_WORDS = 5;
@@ -86,17 +87,14 @@ export const useExpenses = createTRPCRouter({
   getOne: ledgerProcedure
     .input(z.object({ id: z.string() }))
     .query(({ input, ctx }) =>
-      respond(
-        { ok: "Gasto", error: "No se pudo leer el gasto" },
-        async () => {
-          const expense = await ctx.db.expense.findFirst({
-            where: { id: input.id, workspaceId: ctx.viewer.workspaceId },
-            include: expenseInclude,
-          });
-          if (!expense) throw notFound("Ese gasto ya no existe");
-          return expense;
-        },
-      ),
+      respond({ ok: "Gasto", error: "No se pudo leer el gasto" }, async () => {
+        const expense = await ctx.db.expense.findFirst({
+          where: { id: input.id, workspaceId: ctx.viewer.workspaceId },
+          include: expenseInclude,
+        });
+        if (!expense) throw notFound("Ese gasto ya no existe");
+        return expense;
+      }),
     ),
 
   /** Para la paleta ⌘K. Busca en todo el historial, no sólo en el periodo. */

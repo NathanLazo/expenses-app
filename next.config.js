@@ -36,6 +36,17 @@ const blobStore = process.env.BLOB_READ_WRITE_TOKEN?.split("_")[3];
 
 /** @type {import("next").NextConfig} */
 const config = {
+  headers: () =>
+    Promise.resolve([
+      {
+        source: "/:path*",
+        headers: [
+          // Ningún sitio puede mostrar la app dentro de la suya.
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+      },
+    ]),
   eslint: {
     ignoreDuringBuilds: true,
   },

@@ -9,8 +9,10 @@ import {
   createTRPCRouter,
   ownerProcedure,
   protectedProcedure,
+  publicProcedure,
   workspaceProcedure,
 } from "~/server/api/trpc";
+import { emailInput } from "~/server/auth/inputs";
 import { removeReminderEvents } from "~/server/calendar/service";
 import {
   acceptInvitation,
@@ -36,7 +38,7 @@ export const useMembers = createTRPCRouter({
   invite: adminWriteProcedure
     .input(
       z.object({
-        email: z.string().trim().toLowerCase().email().max(254),
+        email: emailInput,
         role: z.nativeEnum(MemberRole),
       }),
     )
@@ -46,17 +48,17 @@ export const useMembers = createTRPCRouter({
         () =>
           inviteMember(ctx.db, ctx.viewer, {
             ...input,
-            inviterName: ctx.session.user.name ?? ctx.session.user.email,
+            inviter: ctx.session.user,
           }),
       ),
     ),
 
   revokeInvitation: adminProcedure
-    .input(idInput)
+    .input(z.object({ email: emailInput }))
     .mutation(({ input, ctx }) =>
       respond(
         { ok: "Invitación cancelada", error: "No se pudo cancelar" },
-        () => revokeInvitation(ctx.db, ctx.viewer, input.id),
+        () => revokeInvitation(ctx.db, ctx.viewer, input.email),
       ),
     ),
 
@@ -101,7 +103,8 @@ export const useMembers = createTRPCRouter({
     ),
   ),
 
-  getInvitation: protectedProcedure
+  /** Pública: quien abre el enlace puede no tener cuenta todavía. */
+  getInvitation: publicProcedure
     .input(idInput)
     .query(({ input, ctx }) =>
       respond(

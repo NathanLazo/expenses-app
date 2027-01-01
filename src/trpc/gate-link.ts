@@ -3,6 +3,7 @@ import { observable } from "@trpc/server/observable";
 
 import { codeOf } from "~/lib/api-errors";
 import { leaveTo } from "~/lib/leave";
+import { accessHref } from "~/lib/return-to";
 import { STALE_PAGE_PARAM } from "~/lib/shown-workspace";
 import type { AppRouter } from "~/server/api/root";
 
@@ -12,7 +13,7 @@ function gateFor(error: unknown): string | null {
   switch (codeOf(error)) {
     case "UNAUTHORIZED": {
       const { pathname, search } = window.location;
-      return `/login?volver=${encodeURIComponent(pathname + search)}`;
+      return accessHref("/login", pathname + search);
     }
     case "PRECONDITION_FAILED":
       return "/onboarding";

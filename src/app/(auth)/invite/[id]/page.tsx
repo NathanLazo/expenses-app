@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { auth } from "~/server/auth";
+import { accessHref } from "~/lib/return-to";
 import { api } from "~/trpc/server";
 import { InviteView } from "./invite-view";
 
@@ -16,13 +16,12 @@ export default async function InvitePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const session = await auth();
-  if (!session) {
-    redirect(`/login?volver=${encodeURIComponent(`/invite/${id}`)}`);
-  }
-
   const { result, message } = await api.useMembers.getInvitation({ id });
   if (!result) throw new Error(message);
 
-  return <InviteView invitation={result} email={session.user.email} />;
+  if (result.state === "signed-out") {
+    const door = result.hasAccount ? "/login" : "/signup";
+    redirect(accessHref(door, `/invite/${id}`));
+  }
+  return <InviteView invitation={result} />;
 }

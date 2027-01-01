@@ -28,9 +28,11 @@ const spring = (value: number): Spring => ({
   target: value,
 });
 
-const DROP_SPEED = 5.2;
+/** Cómo cae una piedra y cómo se va: su velocidad, y cuánto le puede faltar a la
+ *  anterior para que salga la que sigue. */
+const FALL = { speed: 5.2, gap: 0.78 };
+const LEAVE = { speed: 8, gap: 0.92 };
 const TILT_SPEED = 4;
-const STAGGER_MS = 170;
 const WAVE_MS = 1700;
 const MAX_PIXEL_RATIO = 1.5;
 
@@ -96,9 +98,6 @@ export function createZenEngine(
   if (!gl || !probe) return null;
 
   const drops = Array.from({ length: STONE_COUNT }, () => spring(0));
-  /** Destino pedido de cada piedra; la caída escalonada lo aplica después. */
-  const wanted = drops.map(() => 0);
-  const releases = new Set<number>();
   const tilt = { x: spring(0), y: spring(0) };
   let waveStart = -Infinity;
   let count = 0;
@@ -139,7 +138,6 @@ export function createZenEngine(
         return cache.get(name) ?? null;
       };
       paintTheme();
-      stack();
       paintNow();
       canvas.dataset.ready = "";
     };
@@ -162,13 +160,31 @@ export function createZenEngine(
 
     const dt = Math.min((now - last) / 1000, 1);
     last = now;
-    let moving = releases.size > 0;
+    let moving = false;
 
-    for (const drop of drops) {
+    // Caen de abajo hacia arriba y se van al revés, de una en una.
+    drops.forEach((drop, index) => {
+      const goal = index < count ? 1 : 0;
+      const previous = drops[goal ? index - 1 : index + 1];
+      const { gap } = goal ? FALL : LEAVE;
+      if (!previous || Math.abs(goal - previous.value) < gap) {
+        drop.target = goal;
+      }
+      moving ||= drop.target !== goal;
+    });
+    drops.forEach((drop, index) => {
       const before = drop.value;
-      moving = step(drop, DROP_SPEED, dt) || moving;
+      const { speed } = drop.target ? FALL : LEAVE;
+      moving = step(drop, speed, dt) || moving;
+      // Al cambiar de rumbo a la mitad, la de arriba se apoya en la de abajo en
+      // lugar de atravesarla.
+      const below = drops[index - 1];
+      if (below && drop.value > below.value) {
+        drop.value = below.value;
+        drop.velocity = below.velocity;
+      }
       if (before < 0.985 && drop.value >= 0.985) waveStart = now;
-    }
+    });
     moving = step(tilt.x, TILT_SPEED, dt) || moving;
     moving = step(tilt.y, TILT_SPEED, dt) || moving;
 
@@ -205,28 +221,6 @@ export function createZenEngine(
     draw(now);
   }
 
-  /** Lleva a su sitio las piedras que tocan y retira las demás. */
-  function stack() {
-    let queued = 0;
-    drops.forEach((drop, index) => {
-      const target = index < count ? 1 : 0;
-      if (wanted[index] === target) return;
-      wanted[index] = target;
-      if (!animate) {
-        Object.assign(drop, spring(target));
-        return;
-      }
-      // Caen de una en una, de abajo hacia arriba.
-      const timer = window.setTimeout(() => {
-        releases.delete(timer);
-        drop.target = wanted[index] ?? target;
-        invalidate();
-      }, queued * STAGGER_MS);
-      releases.add(timer);
-      queued += 1;
-    });
-  }
-
   const resize = new ResizeObserver(() => {
     const ratio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO);
     canvas.width = Math.max(1, Math.round(canvas.clientWidth * ratio));
@@ -256,8 +250,11 @@ export function createZenEngine(
   return {
     setCount(next) {
       count = next;
-      if (!locate) return;
-      stack();
+      if (!animate) {
+        drops.forEach((drop, index) => {
+          Object.assign(drop, spring(index < count ? 1 : 0));
+        });
+      }
       invalidate();
     },
     setTilt(x, y) {
@@ -269,7 +266,6 @@ export function createZenEngine(
     destroy() {
       cancelAnimationFrame(compiling);
       cancelAnimationFrame(frame);
-      releases.forEach((timer) => clearTimeout(timer));
       resize.disconnect();
       theme.disconnect();
       canvas.removeEventListener("webglcontextlost", onLost);

@@ -17,23 +17,24 @@ export const isPaidStatus = (status: string | null | undefined) =>
  * vencimiento o un cambio en la lista de exentos surten efecto de inmediato.
  */
 export function resolveAccess(
-  input: {
-    ownerEmail: string;
+  owner: {
+    email: string;
+    isPlatformOwner: boolean;
     trialEndsAt: Date | null;
-    subscriptionStatus: string | null | undefined;
   },
+  subscriptionStatus: string | null | undefined,
   now = new Date(),
 ): WorkspaceAccess {
-  const { trialEndsAt } = input;
+  const { trialEndsAt } = owner;
   const grant = (reason: WorkspaceAccess["reason"]): WorkspaceAccess => ({
     canWrite: true,
     reason,
     trialEndsAt,
   });
 
-  if (isPlatformOwner(input.ownerEmail)) return grant("EXEMPT");
+  if (isPlatformOwner(owner)) return grant("EXEMPT");
   if (!isBillingEnabled) return grant("BILLING_OFF");
-  if (isPaidStatus(input.subscriptionStatus)) return grant("SUBSCRIBED");
+  if (isPaidStatus(subscriptionStatus)) return grant("SUBSCRIBED");
   if (trialEndsAt && trialEndsAt > now) return grant("TRIAL");
 
   return { canWrite: false, reason: "EXPIRED", trialEndsAt };

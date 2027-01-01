@@ -1,4 +1,4 @@
-import { IncomeKind, PaymentMethod } from "@prisma/client";
+import { IncomeKind, PaymentMethod, type Prisma } from "@prisma/client";
 import { z } from "zod";
 
 import { sumIncomeTotals } from "~/lib/income";
@@ -53,8 +53,8 @@ const originInput = {
 
 export const incomeInclude = {
   client: true,
-  createdBy: { select: { id: true, name: true, image: true } },
-} as const;
+  createdBy: { select: { id: true, name: true } },
+} satisfies Prisma.IncomeInclude;
 
 export const useIncomes = createTRPCRouter({
   create: writeProcedure

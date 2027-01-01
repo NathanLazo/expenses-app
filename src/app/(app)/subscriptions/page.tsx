@@ -1,8 +1,8 @@
 import { Subscriptions } from "~/components/subscriptions/subscriptions-view";
-import { api, HydrateClient } from "~/trpc/server";
+import { api, HydrateClient, readSettings } from "~/trpc/server";
 
 export default async function SubscriptionsPage() {
-  const { result: settings } = await api.useSettings.get();
+  const settings = await readSettings();
 
   // Sin zona guardada, "hoy" sale del reloj del navegador.
   if (settings?.timeZone) {

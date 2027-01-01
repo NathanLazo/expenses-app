@@ -28,7 +28,7 @@ pnpm db:push
 pnpm dev
 ```
 
-3. Entra en `http://localhost:3000` y crea tu espacio.
+3. Abre `http://localhost:3000` y crea tu cuenta y tu espacio.
 
 ### Si la base ya tenía gastos
 
@@ -37,30 +37,47 @@ hasta que alguien los adopta.
 
 1. Respalda la base y corre `pnpm db:push`. Avisa de índices únicos nuevos; es
    seguro aceptar porque sus columnas nacen vacías.
-2. Pon tu correo en `PLATFORM_OWNER_EMAILS` y publica esta versión. La anterior
-   sigue funcionando con las tablas nuevas, pero lo que registre después del paso
-   3 queda sin espacio.
-3. Entra con ese correo y crea tu primer espacio: se queda con todos los gastos,
-   ingresos, categorías, clientes y la configuración.
+2. Pon tu correo en `PLATFORM_OWNER_EMAILS` y una contraseña en
+   `PLATFORM_OWNER_INITIAL_PASSWORD`, y publica esta versión. La anterior sigue
+   funcionando con las tablas nuevas, pero lo que registre después del paso 3
+   queda sin espacio.
+3. Entra con ese correo y esa contraseña, y crea tu primer espacio: se queda con
+   todos los gastos, ingresos, categorías, clientes y la configuración.
+4. Cambia la contraseña en Configuración, Cuenta. La inicial deja de servir.
+
+## Cuentas
+
+Se entra con correo y contraseña. La sesión dura 30 días, y cambiar la
+contraseña cierra las de los demás dispositivos.
+
+Los correos de `PLATFORM_OWNER_EMAILS` no se pueden registrar en la pantalla,
+para que nadie más se quede con esa cuenta: nacen al entrar con la contraseña
+inicial. Dos casos se resuelven en la tabla `users` con `pnpm db:studio`:
+
+- **Olvidaste la contraseña y no hay envío de correos.** Vacía `passwordHash` y
+  vuelve a entrar con la inicial.
+- **El correo ya tenía cuenta antes de entrar a la lista.** Que esa persona entre
+  con su propia contraseña. Si puede, la cuenta es suya: marca `isPlatformOwner`.
+  Si no, cambia el correo de esa fila y entra con la inicial.
 
 ## Servicios
 
 Cada uno es opcional y se enciende con sus variables de `.env.example`.
 
-**Google** (inicio de sesión y Calendar). En Google Cloud:
+**Google** (recordatorios en Calendar). En Google Cloud:
 
 1. Activa la API de Google Calendar y crea un cliente OAuth de tipo web.
-2. Agrega estas URL de redirección, una vez por cada origen:
-   - `<origen>/api/auth/callback/google`
-   - `<origen>/api/calendar/callback`
+2. Agrega `<origen>/api/calendar/callback` como URL de redirección, una por cada
+   origen.
 3. Agrega el permiso `calendar.app.created` a la pantalla de consentimiento y
    publícala. En modo de prueba, Google vence la conexión del calendario a los
    7 días.
 
 La app sólo crea y edita su propio calendario; no puede leer la agenda.
 
-**Resend** (enlaces de acceso e invitaciones). Verifica el dominio de
-`EMAIL_FROM`.
+**Resend** (recuperar la contraseña e invitaciones). Verifica el dominio de
+`EMAIL_FROM`. Sin él, nadie puede recuperar su contraseña y las invitaciones se
+comparten copiando su enlace.
 
 **Stripe** (cobro por espacio):
 

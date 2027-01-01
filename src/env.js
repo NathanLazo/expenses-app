@@ -43,10 +43,10 @@ export const env = createEnv({
         : z.string().min(1).optional(),
     /** Origen público, por ejemplo https://app.midominio.com. En Vercel se deduce. */
     AUTH_URL: z.string().url().optional(),
-    /** Cliente OAuth de Google: sirve para iniciar sesión y para Calendar. */
+    /** Cliente OAuth de Google: conecta Google Calendar. */
     AUTH_GOOGLE_ID: z.string().min(1).optional(),
     AUTH_GOOGLE_SECRET: z.string().min(1).optional(),
-    /** Enlaces de acceso e invitaciones por correo. */
+    /** Invitaciones y recuperación de contraseña por correo. */
     RESEND_API_KEY: z.string().min(1).optional(),
     /** Remitente verificado en Resend, por ejemplo "Zen <hola@midominio.com>". */
     EMAIL_FROM: z.string().min(3).optional(),
@@ -56,6 +56,12 @@ export const env = createEnv({
      * los espacios de trabajo.
      */
     PLATFORM_OWNER_EMAILS: z.string().optional(),
+    /**
+     * Contraseña con la que esos correos entran la primera vez. No se pueden
+     * registrar en la pantalla: cualquiera que supiera uno se quedaría con la
+     * cuenta. Una vez usada, la app ya no la lee.
+     */
+    PLATFORM_OWNER_INITIAL_PASSWORD: z.string().min(10).max(128).optional(),
 
     /**
      * Cobro del SaaS. Sin las cuatro variables el cobro queda apagado y ningún
@@ -92,6 +98,8 @@ export const env = createEnv({
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,
     PLATFORM_OWNER_EMAILS: process.env.PLATFORM_OWNER_EMAILS,
+    PLATFORM_OWNER_INITIAL_PASSWORD:
+      process.env.PLATFORM_OWNER_INITIAL_PASSWORD,
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
     STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
     STRIPE_PRICE_MONTHLY: process.env.STRIPE_PRICE_MONTHLY,

@@ -53,7 +53,11 @@ function LeaveRow() {
         open={isOpen}
         onOpenChange={setIsOpen}
         title={`¿Salir de ${workspace.name}?`}
-        description="También se borran tus avisos de este espacio en Google Calendar. Para volver a entrar necesitas otra invitación."
+        description={
+          workspace.role === "ADMIN"
+            ? "También se borran tus avisos de este espacio en Google Calendar y se cancelan las invitaciones pendientes. Para volver a entrar necesitas que te inviten."
+            : "También se borran tus avisos de este espacio en Google Calendar. Para volver a entrar necesitas otra invitación."
+        }
         confirmLabel="Salir del espacio"
         isPending={leave.isPending || leave.data?.status === 200}
         onConfirm={() => leave.mutate()}

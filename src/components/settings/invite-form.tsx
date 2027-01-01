@@ -4,6 +4,8 @@ import { Loader2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
+import { EmailSuggestion } from "~/components/forms/email-suggestion";
+import { HelpLine } from "~/components/forms/help-line";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
@@ -156,36 +158,31 @@ export function InviteForm({ seatsLeft }: { seatsLeft: number }) {
         </div>
       </div>
 
-      <p
+      <HelpLine
         id="invitar-ayuda"
         aria-live="polite"
-        className="text-muted-foreground text-ui text-pretty"
+        help={
+          isFull
+            ? "Ya no quedan lugares. Quita a alguien o cancela una invitación."
+            : role === "ADMIN"
+              ? "Un administrador además invita personas y cambia la configuración."
+              : `El enlace dura ${INVITATION_DAYS} días. Puedes escribir varios correos.`
+        }
       >
         {error ? (
           <span className="text-destructive">{error}</span>
         ) : suggestion ? (
-          <>
-            ¿Quisiste decir{" "}
-            <button
-              type="button"
-              className="text-foreground focus-visible:ring-ring/50 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px]"
-              onClick={() => {
+          <span className="text-muted-foreground">
+            <EmailSuggestion
+              email={suggestion}
+              onAccept={() => {
                 setText(suggestion);
                 input.current?.focus();
               }}
-            >
-              {suggestion}
-            </button>
-            ?
-          </>
-        ) : isFull ? (
-          "Ya no quedan lugares. Quita a alguien o cancela una invitación."
-        ) : role === "ADMIN" ? (
-          "Un administrador además invita personas y cambia la configuración."
-        ) : (
-          `El enlace dura ${INVITATION_DAYS} días. Puedes escribir varios correos.`
-        )}
-      </p>
+            />
+          </span>
+        ) : null}
+      </HelpLine>
     </form>
   );
 }
