@@ -123,7 +123,8 @@ async function activateOwner(
   const owner = { passwordHash, isPlatformOwner: true };
   const [{ id }] = await db.$transaction([
     db.user.upsert({
-      where: { email },
+      // Con contraseña ya es de alguien: la escritura falla en vez de quitársela.
+      where: { email, passwordHash: null },
       create: { email, ...owner },
       update: owner,
       select: { id: true },

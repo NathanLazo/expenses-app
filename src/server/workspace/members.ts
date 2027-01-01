@@ -21,7 +21,8 @@ const invitationUrl = (id: string) => appUrl(`/invite/${id}`);
 const canInvite = (viewer: Viewer, role: MemberRole) =>
   viewer.role === "OWNER" || (viewer.role === "ADMIN" && role === "MEMBER");
 
-/** Aparta el espacio: lo que decide quién entra va uno tras otro. */
+/** Aparta el espacio: lo que decide quién entra va uno tras otro, y los roles se
+ *  leen después de esperar. */
 const lockWorkspace = (db: Prisma.TransactionClient, id: string) =>
   db.workspace.update({
     where: { id },
@@ -99,7 +100,6 @@ export async function inviteMember(
   const invitation = await db.$transaction(async (tx) => {
     await lockWorkspace(tx, workspaceId);
 
-    // El rol se leyó al llegar la petición y pudo cambiar mientras esperaba.
     const sender = await tx.membership.findUnique({
       where: { workspaceId_userId: { workspaceId, userId } },
       select: { role: true },
@@ -215,7 +215,7 @@ export async function revokeInvitation(
 }
 
 async function requireOtherMember(
-  db: PrismaClient,
+  db: Prisma.TransactionClient,
   viewer: Viewer,
   userId: string,
 ) {
@@ -233,7 +233,7 @@ async function requireOtherMember(
 
 /** Para cuando alguien deja de administrar: vio los enlaces, y con uno podría
  *  volver registrando el correo invitado. */
-const cancelInvitations = (db: PrismaClient, workspaceId: string) =>
+const cancelInvitations = (db: Prisma.TransactionClient, workspaceId: string) =>
   db.invitation.deleteMany({ where: { workspaceId } });
 
 export async function updateMemberRole(
@@ -241,20 +241,21 @@ export async function updateMemberRole(
   viewer: Viewer,
   input: { userId: string; role: MemberRole },
 ) {
-  const before = await requireOtherMember(db, viewer, input.userId);
   const { workspaceId } = viewer;
-  const isDemoted = before.role === "ADMIN" && input.role !== "ADMIN";
+  const { userId, role } = input;
 
-  const [, member] = await db.$transaction([
-    lockWorkspace(db, workspaceId),
-    db.membership.update({
-      where: { workspaceId_userId: { workspaceId, userId: input.userId } },
-      data: { role: input.role },
+  return db.$transaction(async (tx) => {
+    await lockWorkspace(tx, workspaceId);
+    const before = await requireOtherMember(tx, viewer, userId);
+    if (before.role === "ADMIN" && role !== "ADMIN") {
+      await cancelInvitations(tx, workspaceId);
+    }
+    return tx.membership.update({
+      where: { workspaceId_userId: { workspaceId, userId } },
+      data: { role },
       select: { userId: true, role: true },
-    }),
-    ...(isDemoted ? [cancelInvitations(db, workspaceId)] : []),
-  ]);
-  return member;
+    });
+  });
 }
 
 /**
@@ -263,9 +264,9 @@ export async function updateMemberRole(
  * enterarse de los cobros de un espacio al que no pertenece.
  */
 async function detachMember(
-  db: PrismaClient,
+  db: Prisma.TransactionClient,
   workspaceId: string,
-  { userId, role }: { userId: string; role: MemberRole },
+  userId: string,
 ) {
   const mine = { userId, recurring: { workspaceId } };
   const reminders = await db.recurringReminder.findMany({
@@ -273,18 +274,16 @@ async function detachMember(
     select: { id: true, userId: true },
   });
 
-  await db.$transaction([
-    lockWorkspace(db, workspaceId),
-    db.membership.delete({
-      where: { workspaceId_userId: { workspaceId, userId } },
-    }),
-    db.recurringReminder.deleteMany({ where: mine }),
-    db.session.updateMany({
-      where: { userId, activeWorkspaceId: workspaceId },
-      data: { activeWorkspaceId: null },
-    }),
-    ...(role === "ADMIN" ? [cancelInvitations(db, workspaceId)] : []),
-  ]);
+  const { role } = await db.membership.delete({
+    where: { workspaceId_userId: { workspaceId, userId } },
+    select: { role: true },
+  });
+  await db.recurringReminder.deleteMany({ where: mine });
+  await db.session.updateMany({
+    where: { userId, activeWorkspaceId: workspaceId },
+    data: { activeWorkspaceId: null },
+  });
+  if (role === "ADMIN") await cancelInvitations(db, workspaceId);
 
   return reminders;
 }
@@ -294,14 +293,19 @@ export async function removeMember(
   viewer: Viewer,
   userId: string,
 ) {
-  const member = await requireOtherMember(db, viewer, userId);
-  if (member.role === "ADMIN" && viewer.role !== "OWNER") {
-    throw new DomainError(
-      "FORBIDDEN",
-      "Sólo la cuenta dueña puede quitar administradores",
-    );
-  }
-  return detachMember(db, viewer.workspaceId, { userId, role: member.role });
+  const { workspaceId } = viewer;
+
+  return db.$transaction(async (tx) => {
+    await lockWorkspace(tx, workspaceId);
+    const member = await requireOtherMember(tx, viewer, userId);
+    if (member.role === "ADMIN" && viewer.role !== "OWNER") {
+      throw new DomainError(
+        "FORBIDDEN",
+        "Sólo la cuenta dueña puede quitar administradores",
+      );
+    }
+    return detachMember(tx, workspaceId, userId);
+  });
 }
 
 export async function leaveWorkspace(db: PrismaClient, viewer: Viewer) {
@@ -311,8 +315,12 @@ export async function leaveWorkspace(db: PrismaClient, viewer: Viewer) {
       "Eres la cuenta dueña: puedes borrar el espacio, no salirte",
     );
   }
-  const { workspaceId, userId, role } = viewer;
-  return detachMember(db, workspaceId, { userId, role });
+  const { workspaceId, userId } = viewer;
+
+  return db.$transaction(async (tx) => {
+    await lockWorkspace(tx, workspaceId);
+    return detachMember(tx, workspaceId, userId);
+  });
 }
 
 /** Para avisarle a quien entró sin abrir su enlace. No dice de qué espacio es:

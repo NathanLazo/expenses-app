@@ -56,9 +56,9 @@ inicial. Dos casos se resuelven en la tabla `users` con `pnpm db:studio`:
 
 - **Olvidaste la contraseña y no hay envío de correos.** Vacía `passwordHash` y
   vuelve a entrar con la inicial.
-- **El correo ya tenía cuenta antes de entrar a la lista.** Si es de esa persona,
-  marca `isPlatformOwner`. Si no la reconoces, cámbiale el correo y entra con la
-  inicial.
+- **El correo ya tenía cuenta antes de entrar a la lista.** Que esa persona entre
+  con su propia contraseña. Si puede, la cuenta es suya: marca `isPlatformOwner`.
+  Si no, cambia el correo de esa fila y entra con la inicial.
 
 ## Servicios
 
