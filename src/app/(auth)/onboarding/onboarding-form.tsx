@@ -61,7 +61,7 @@ export function OnboardingForm({
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState<CurrencyCode>("MXN");
   const [timeZone, setTimeZone] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   // La zona sólo se conoce en el navegador; leerla al renderizar rompería la
   // hidratación.
@@ -77,16 +77,17 @@ export function OnboardingForm({
 
   const create = api.useWorkspaces.create.useMutation({
     onSuccess: (data) => {
-      if (!isOkResult(data)) {
-        setError(data.message);
-        return;
-      }
+      if (!isOkResult(data)) return;
       completeStack();
       leaveTo("/");
     },
-    onError: () => setError("No se pudo crear el espacio. Inténtalo de nuevo."),
   });
   const isLeaving = create.isPending || create.data?.status === 200;
+  const failure = create.isError
+    ? "No se pudo crear. Inténtalo de nuevo."
+    : isLeaving
+      ? null
+      : create.data?.message;
 
   return (
     <div className="space-y-8">
@@ -115,10 +116,9 @@ export function OnboardingForm({
         onSubmit={(event) => {
           event.preventDefault();
           if (!name.trim()) {
-            setError("Ponle un nombre al espacio");
+            setProblem("Ponle un nombre al espacio");
             return;
           }
-          setError(null);
           create.mutate({
             name: name.trim(),
             currency,
@@ -126,9 +126,9 @@ export function OnboardingForm({
           });
         }}
       >
-        <Field id="nombre" label="Nombre del espacio" problem={error}>
+        <Field id="nombre" label="Nombre del espacio" problem={problem}>
           <Input
-            {...fieldProps("nombre", error)}
+            {...fieldProps("nombre", problem)}
             autoFocus
             autoComplete="off"
             maxLength={40}
@@ -137,7 +137,7 @@ export function OnboardingForm({
             value={name}
             onChange={(event) => {
               setName(event.target.value);
-              setError(null);
+              setProblem(null);
             }}
           />
         </Field>
@@ -195,7 +195,11 @@ export function OnboardingForm({
               <Loader2 className="absolute right-4 animate-spin" />
             ) : null}
           </Button>
-          {hasTrial ? (
+          {failure ? (
+            <p role="alert" className="text-destructive text-ui text-center">
+              {failure}
+            </p>
+          ) : hasTrial ? (
             <p className="text-muted-foreground text-ui text-center">
               {TRIAL_DAYS} días gratis, sin tarjeta.
             </p>

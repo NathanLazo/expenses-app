@@ -1,3 +1,4 @@
+import { HelpLine } from "~/components/forms/help-line";
 import { Label } from "~/components/ui/label";
 import { Skeleton } from "~/components/ui/skeleton";
 import { cn } from "~/lib/utils";
@@ -41,22 +42,13 @@ export function SettingRow({
           <p className="text-ui leading-none font-medium">{label}</p>
         )}
         {description ? (
-          // Uno sobre otro: el mensaje aparece sin mover lo de abajo.
-          <p
-            id={descriptionId}
-            className="text-ui grid text-pretty *:col-start-1 *:row-start-1"
-          >
-            <span
-              className={cn("text-muted-foreground", problem && "invisible")}
-            >
-              {description}
-            </span>
+          <HelpLine id={descriptionId} help={description}>
             {problem ? (
               <span role="alert" className="text-destructive">
                 {problem}
               </span>
             ) : null}
-          </p>
+          </HelpLine>
         ) : null}
       </div>
       <div className="min-w-0">{children}</div>

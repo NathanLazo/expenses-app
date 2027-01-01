@@ -93,8 +93,12 @@ export function EmailField({
         autoFocus={autoFocus}
         defaultValue={typedEmail}
         className={INPUT_CLASS}
-        onInput={() => setSuggestion(null)}
+        onInput={({ currentTarget }) => {
+          typedEmail = currentTarget.value;
+          setSuggestion(null);
+        }}
         onBlur={({ target }) => {
+          // Lo escrito antes de que la página responda no pasa por `onInput`.
           typedEmail = target.value;
           setSuggestion(suggestEmail(typedEmail));
         }}
