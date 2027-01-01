@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { askForReset } from "~/app/(auth)/actions";
 import { EmailField } from "~/components/auth/access-fields";
@@ -10,22 +10,27 @@ import { AccessForm, useAccess } from "~/components/auth/access-form";
 import { useStones } from "~/components/auth/auth-scene";
 import { SceneHeader } from "~/components/auth/scene-layout";
 import { Button } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 
 export function RequestReset({ isExpired }: { isExpired: boolean }) {
   useStones(2);
   const access = useAccess(askForReset);
+  const [isBack, setIsBack] = useState(false);
 
   if (access.state?.status === "sent") {
     return (
       <CheckInbox
         email={access.state.email}
-        onChangeEmail={() => access.setState(null)}
+        onChangeEmail={() => {
+          setIsBack(true);
+          access.setState(null);
+        }}
       />
     );
   }
 
   return (
-    <div className="space-y-8">
+    <div className={cn("space-y-8", isBack && "fade-enter")}>
       {isExpired ? (
         <SceneHeader title="Ese enlace ya no sirve">
           Venció o ya se usó. Escribe tu correo y te mandamos otro.
@@ -83,7 +88,7 @@ function CheckInbox({
   useEffect(() => heading.current?.focus(), []);
 
   return (
-    <div className="chat-enter space-y-8">
+    <div className="fade-enter space-y-8">
       <header className="space-y-2">
         <h1
           ref={heading}

@@ -12,9 +12,9 @@ import { useEffect, useState } from "react";
 
 import { useStones } from "~/components/auth/auth-scene";
 import { SceneHeader } from "~/components/auth/scene-layout";
+import { Field, fieldProps } from "~/components/forms/field";
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
-import { Label } from "~/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -111,7 +111,7 @@ export function OnboardingForm({
       ) : null}
 
       <form
-        className="space-y-5"
+        className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
           if (!name.trim()) {
@@ -126,10 +126,9 @@ export function OnboardingForm({
           });
         }}
       >
-        <div className="space-y-2">
-          <Label htmlFor="nombre">Nombre del espacio</Label>
+        <Field id="nombre" label="Nombre del espacio" problem={error}>
           <Input
-            id="nombre"
+            {...fieldProps("nombre", error)}
             autoFocus
             autoComplete="off"
             maxLength={40}
@@ -140,30 +139,26 @@ export function OnboardingForm({
               setName(event.target.value);
               setError(null);
             }}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "nombre-error" : undefined}
           />
-          {error ? (
-            <p
-              id="nombre-error"
-              role="alert"
-              className="text-destructive text-ui"
-            >
-              {error}
-            </p>
-          ) : null}
-        </div>
+        </Field>
 
-        <div className="space-y-2">
-          <Label htmlFor="moneda">Moneda</Label>
+        <Field
+          id="moneda"
+          label="Moneda"
+          problem={null}
+          help={
+            timeZone
+              ? `Los días se cuentan con la hora de ${timeZoneCity(timeZone)}.`
+              : null
+          }
+        >
           <Select
             value={currency}
             onValueChange={(value) => setCurrency(value as CurrencyCode)}
           >
             <SelectTrigger
-              id="moneda"
+              {...fieldProps("moneda", null)}
               className="w-full text-base data-[size=default]:h-11"
-              aria-describedby="moneda-ayuda"
             >
               <SelectValue />
             </SelectTrigger>
@@ -175,15 +170,7 @@ export function OnboardingForm({
               ))}
             </SelectContent>
           </Select>
-          <p
-            id="moneda-ayuda"
-            className="text-muted-foreground text-ui min-h-5 text-pretty"
-          >
-            {timeZone
-              ? `Los días se cuentan con la hora de ${timeZoneCity(timeZone)}.`
-              : null}
-          </p>
-        </div>
+        </Field>
 
         {legacy ? (
           <Note icon={Archive}>

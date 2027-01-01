@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 
 import { useProblem } from "~/components/auth/access-form";
+import { EmailSuggestion } from "~/components/forms/email-suggestion";
 import { Field, fieldProps } from "~/components/forms/field";
 import { PasswordInput } from "~/components/forms/password-input";
 import { Input } from "~/components/ui/input";
@@ -71,17 +72,10 @@ export function EmailField({
       problem={problem}
       help={
         suggestion ? (
-          <>
-            ¿Quisiste decir{" "}
-            <button
-              type="button"
-              className="text-foreground focus-visible:ring-ring/50 rounded-sm font-medium underline underline-offset-4 outline-none focus-visible:ring-[3px]"
-              onClick={() => accept(suggestion)}
-            >
-              {suggestion}
-            </button>
-            ?
-          </>
+          <EmailSuggestion
+            email={suggestion}
+            onAccept={() => accept(suggestion)}
+          />
         ) : invitedAs ? (
           `La invitación es para ${invitedAs}`
         ) : null

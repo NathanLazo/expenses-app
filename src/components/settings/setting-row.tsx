@@ -5,6 +5,8 @@ import { cn } from "~/lib/utils";
 type SettingRowProps = {
   label: string;
   description?: React.ReactNode;
+  /** Lo que hay que corregir, en lugar de la descripción. */
+  problem?: string | null;
   /** El campo que nombra la etiqueta. Sin él, la fila es sólo texto. */
   htmlFor?: string;
   descriptionId?: string;
@@ -17,6 +19,7 @@ type SettingRowProps = {
 export function SettingRow({
   label,
   description,
+  problem,
   htmlFor,
   descriptionId,
   children,
@@ -31,18 +34,28 @@ export function SettingRow({
     >
       <div className="min-w-0 space-y-1">
         {htmlFor ? (
-          <Label htmlFor={htmlFor} className="text-ui">
+          <Label htmlFor={htmlFor} className="text-ui leading-none">
             {label}
           </Label>
         ) : (
           <p className="text-ui leading-none font-medium">{label}</p>
         )}
         {description ? (
+          // Uno sobre otro: el mensaje aparece sin mover lo de abajo.
           <p
             id={descriptionId}
-            className="text-muted-foreground text-ui text-pretty"
+            className="text-ui grid text-pretty *:col-start-1 *:row-start-1"
           >
-            {description}
+            <span
+              className={cn("text-muted-foreground", problem && "invisible")}
+            >
+              {description}
+            </span>
+            {problem ? (
+              <span role="alert" className="text-destructive">
+                {problem}
+              </span>
+            ) : null}
           </p>
         ) : null}
       </div>

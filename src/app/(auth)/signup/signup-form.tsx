@@ -57,7 +57,7 @@ export function SignupForm({
         ref={form}
         access={access}
         submitLabel="Crear cuenta"
-        onInput={({ currentTarget }) => setReady(countReady(currentTarget))}
+        onSettle={(form) => setReady(countReady(form))}
       >
         <input type="hidden" name="volver" value={returnTo} />
         <NameField autoFocus />

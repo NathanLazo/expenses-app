@@ -55,6 +55,13 @@ function problemIn(input: HTMLInputElement): Problem | null {
     : null;
 }
 
+/** El primer campo por corregir. */
+const firstProblem = (form: HTMLFormElement, { skipEmpty = false } = {}) =>
+  Array.from(form.querySelectorAll("input"))
+    .filter(({ value }) => value || !skipEmpty)
+    .map(problemIn)
+    .find(Boolean);
+
 /** De correo y contraseña, cuántos ya están bien. */
 export const countReady = (form: HTMLFormElement) =>
   ["email", "password"].filter((name) => {
@@ -109,9 +116,11 @@ export function useProblem(field: Problem["field"]) {
     : null;
 }
 
-type AccessFormProps = Pick<React.ComponentProps<"form">, "ref" | "onInput"> & {
+type AccessFormProps = Pick<React.ComponentProps<"form">, "ref"> & {
   access: ReturnType<typeof useAccess>;
   submitLabel: string;
+  /** Al salir de un campo y al enviar, no con cada letra. */
+  onSettle?: (form: HTMLFormElement) => void;
   /** Campos de `access-fields`. */
   children: React.ReactNode;
 };
@@ -120,7 +129,7 @@ export function AccessForm({
   ref,
   access,
   submitLabel,
-  onInput,
+  onSettle,
   children,
 }: AccessFormProps) {
   const { state, setState, isPending, submit, submitEarly } = access;
@@ -137,9 +146,8 @@ export function AccessForm({
           if (isPending) return;
 
           const form = event.currentTarget;
-          const problem = Array.from(form.querySelectorAll("input"))
-            .map(problemIn)
-            .find(Boolean);
+          onSettle?.(form);
+          const problem = firstProblem(form);
           if (problem) {
             setState(problem);
             focusProblem(form, problem);
@@ -147,13 +155,19 @@ export function AccessForm({
             submit(form);
           }
         }}
-        onInput={(event) => {
-          setState(null);
-          onInput?.(event);
+        onInput={({ currentTarget, target }) => {
+          const flagged =
+            state?.status === "problem"
+              ? inputIn(currentTarget, state.field)
+              : null;
+          // Lo que falta corregir en otro campo sigue a la vista.
+          if (!flagged || flagged === target || !problemIn(flagged)) {
+            setState(null);
+          }
         }}
-        onBlur={({ target }) => {
-          if (!(target instanceof HTMLInputElement) || !target.value) return;
-          const problem = problemIn(target);
+        onBlur={({ currentTarget }) => {
+          onSettle?.(currentTarget);
+          const problem = firstProblem(currentTarget, { skipEmpty: true });
           if (problem) setState(problem);
         }}
       >

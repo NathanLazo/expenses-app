@@ -85,6 +85,7 @@ function NameSetting() {
     <SettingRow
       label="Nombre"
       description="Así te ven las demás personas de tus espacios."
+      problem={error}
       htmlFor={id}
       descriptionId={`${id}-ayuda`}
     >
@@ -93,17 +94,10 @@ function NameSetting() {
         maxLength={60}
         autoComplete="name"
         aria-invalid={error ? true : undefined}
-        aria-describedby={`${id}-ayuda ${id}-error`}
+        aria-describedby={`${id}-ayuda`}
         onChange={(event) => onValueChange(event.target.value)}
         {...field}
       />
-      <p
-        id={`${id}-error`}
-        role="alert"
-        className="text-destructive text-ui not-empty:mt-2"
-      >
-        {error}
-      </p>
     </SettingRow>
   );
 }
