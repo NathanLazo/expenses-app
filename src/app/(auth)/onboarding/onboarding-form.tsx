@@ -195,15 +195,18 @@ export function OnboardingForm({
               <Loader2 className="absolute right-4 animate-spin" />
             ) : null}
           </Button>
-          {failure ? (
-            <p role="alert" className="text-destructive text-ui text-center">
-              {failure}
-            </p>
-          ) : hasTrial ? (
-            <p className="text-muted-foreground text-ui text-center">
-              {TRIAL_DAYS} días gratis, sin tarjeta.
-            </p>
-          ) : null}
+          {/* Alto fijo: en escritorio la columna va centrada y se movería toda. */}
+          <div className="text-ui min-h-5 text-center">
+            {failure ? (
+              <p key="failure" role="alert" className="text-destructive">
+                {failure}
+              </p>
+            ) : hasTrial ? (
+              <p className="text-muted-foreground">
+                {TRIAL_DAYS} días gratis, sin tarjeta.
+              </p>
+            ) : null}
+          </div>
         </div>
       </form>
 
