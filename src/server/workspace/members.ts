@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { MemberRole, PrismaClient } from "@prisma/client";
+import type { MemberRole, Prisma, PrismaClient } from "@prisma/client";
 import type { Session } from "next-auth";
 
 import { INVITATION_DAYS, MAX_SEATS } from "~/lib/plan";
@@ -20,6 +20,14 @@ const invitationUrl = (id: string) => appUrl(`/invite/${id}`);
 /** Un administrador suma miembros, no otros administradores. */
 const canInvite = (viewer: Viewer, role: MemberRole) =>
   viewer.role === "OWNER" || (viewer.role === "ADMIN" && role === "MEMBER");
+
+/** Aparta el espacio: lo que decide quién entra va uno tras otro. */
+const lockWorkspace = (db: Prisma.TransactionClient, id: string) =>
+  db.workspace.update({
+    where: { id },
+    data: { updatedAt: new Date() },
+    select: { id: true },
+  });
 
 export async function listMembers(db: PrismaClient, viewer: Viewer) {
   const { workspaceId } = viewer;
@@ -89,12 +97,16 @@ export async function inviteMember(
   }
 
   const invitation = await db.$transaction(async (tx) => {
-    // Aparta el espacio: dos invitaciones a la vez se cuentan una tras otra.
-    await tx.workspace.update({
-      where: { id: workspaceId },
-      data: { updatedAt: new Date() },
-      select: { id: true },
+    await lockWorkspace(tx, workspaceId);
+
+    // El rol se leyó al llegar la petición y pudo cambiar mientras esperaba.
+    const sender = await tx.membership.findUnique({
+      where: { workspaceId_userId: { workspaceId, userId } },
+      select: { role: true },
     });
+    if (sender?.role !== "ADMIN") {
+      throw new DomainError("FORBIDDEN", "Ya no administras este espacio");
+    }
 
     const member = await tx.membership.findFirst({
       where: { workspaceId, user: { email } },
@@ -233,7 +245,8 @@ export async function updateMemberRole(
   const { workspaceId } = viewer;
   const isDemoted = before.role === "ADMIN" && input.role !== "ADMIN";
 
-  const [member] = await db.$transaction([
+  const [, member] = await db.$transaction([
+    lockWorkspace(db, workspaceId),
     db.membership.update({
       where: { workspaceId_userId: { workspaceId, userId: input.userId } },
       data: { role: input.role },
@@ -261,6 +274,7 @@ async function detachMember(
   });
 
   await db.$transaction([
+    lockWorkspace(db, workspaceId),
     db.membership.delete({
       where: { workspaceId_userId: { workspaceId, userId } },
     }),
@@ -388,11 +402,13 @@ export async function acceptInvitation(
     if (!invitation) throw notFound("Esta invitación venció o se canceló");
 
     const { workspace, role } = invitation;
+    await lockWorkspace(tx, workspace.id);
     await tx.membership.upsert({
       where: { workspaceId_userId: { workspaceId: workspace.id, userId } },
       create: { workspaceId: workspace.id, userId, role },
       update: {},
     });
+    // Si la cancelaron mientras esperaba, falla y nadie entra.
     await tx.invitation.delete({ where: { id } });
     await tx.session.update({
       where: { id: session.sessionId, userId },

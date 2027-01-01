@@ -52,9 +52,13 @@ contraseña cierra las de los demás dispositivos.
 
 Los correos de `PLATFORM_OWNER_EMAILS` no se pueden registrar en la pantalla,
 para que nadie más se quede con esa cuenta: nacen al entrar con la contraseña
-inicial. Si alguien registró uno antes de que lo agregaras, entrar con la inicial
-se lo quita. Si olvidas la tuya y no hay envío de correos, vacía su
-`passwordHash` en `pnpm db:studio` y vuelve a entrar con la inicial.
+inicial. Dos casos se resuelven en la tabla `users` con `pnpm db:studio`:
+
+- **Olvidaste la contraseña y no hay envío de correos.** Vacía `passwordHash` y
+  vuelve a entrar con la inicial.
+- **El correo ya tenía cuenta antes de entrar a la lista.** Si es de esa persona,
+  marca `isPlatformOwner`. Si no la reconoces, cámbiale el correo y entra con la
+  inicial.
 
 ## Servicios
 

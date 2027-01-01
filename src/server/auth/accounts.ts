@@ -84,7 +84,8 @@ export async function signIn(
 
   const isActivated = user?.isPlatformOwner && user.passwordHash;
   if (isOwnerEmail(email) && !isActivated) {
-    return activateOwner(db, email, password);
+    const isTaken = Boolean(user?.passwordHash);
+    return activateOwner(db, { email, password, isTaken });
   }
   throw wrongCredentials();
 }
@@ -96,13 +97,12 @@ const wrongCredentials = () =>
  * Primera entrada de quien opera la plataforma. Su correo exime del cobro y da
  * los datos anteriores a los espacios, y nadie comprueba que un correo sea de
  * quien lo escribe: por eso esa cuenta no se registra en la pantalla y nace aquí.
- * Si alguien ya había registrado el correo, la pierde.
  */
 async function activateOwner(
   db: PrismaClient,
-  email: string,
-  password: string,
+  input: { email: string; password: string; isTaken: boolean },
 ): Promise<ProvenAccount> {
+  const { email, password, isTaken } = input;
   const initial = env.PLATFORM_OWNER_INITIAL_PASSWORD;
   if (!initial) {
     console.warn(
@@ -110,6 +110,14 @@ async function activateOwner(
     );
   }
   if (!initial || !isSameSecret(password, initial)) throw wrongCredentials();
+  // Alguien registró el correo antes de que entrara a la lista, y en sus espacios
+  // puede haber otras personas. Sólo quien ve la base sabe si es quien dice ser.
+  if (isTaken) {
+    throw new DomainError(
+      "CONFLICT",
+      "Ese correo ya tenía cuenta. El README dice cómo activarla",
+    );
+  }
 
   const passwordHash = await hashPassword(password);
   const owner = { passwordHash, isPlatformOwner: true };
